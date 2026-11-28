@@ -80,6 +80,7 @@ async function submit(): Promise<void> {
           <v-text-field
             v-model="password"
             label="Password"
+            class="mt-4"
             :type="show ? 'text' : 'password'"
             :append-inner-icon="show ? 'mdi-eye-off' : 'mdi-eye'"
             autocomplete="current-password"

@@ -271,7 +271,7 @@ spec:
 ## 8. UI / design
 
 - FR-UI-1: Visual design, layout and component style follow **alirionx/capi-navigator**: Vue 3 + Vuetify 4, navigation drawer on the left, app bar with namespace context, user menu and theme switch, data tables, Monaco for YAML. Before building the UI, Claude Code must clone or read the capi-navigator repository and reuse its theme definition (colors, typography, density), layout components and table/detail page patterns.
-- FR-UI-2: Light and dark theme (follows the system preference by default, toggle stored in `localStorage`).
+- FR-UI-2: Light and dark theme (dark by default, ADR-0006; toggle stored in `localStorage`).
 - FR-UI-3: Navigation: Dashboard · Certificates · Certificate Requests · Issuers · Cluster Issuers · CAs · Imported Certificates · ACME (Orders, Challenges) · Settings (Users, Authentication, About/System).
 - FR-UI-4: Global banners: disabled mode (FR-CM-2), local mode (FR-MODE-1), bootstrap password hint (FR-BOOT-3).
 - FR-UI-5: Status chips with consistent colors: Ready = success, Not ready = error, Unknown/Pending = warning; expiry chips coloured by remaining days (< 7 d error, < 30 d warning).

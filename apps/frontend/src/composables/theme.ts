@@ -1,20 +1,13 @@
 import { useTheme } from 'vuetify';
 
-// FR-UI-2: light/dark theme, following the system preference until the user picks one; the
-// choice is a per-browser convenience in localStorage.
+// FR-UI-2 (ADR-0006): dark by default, as in capi-navigator; the user's choice is a per-browser
+// convenience in localStorage.
 export type ThemeName = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'certdeck-theme';
+export const DEFAULT_THEME: ThemeName = 'dark';
 
-function systemTheme(): ThemeName {
-  try {
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
-/** The stored theme, or the system preference if nothing (valid) is stored. */
+/** The stored theme, or dark if nothing (valid) is stored. */
 export function storedTheme(): ThemeName {
   try {
     const v = localStorage.getItem(THEME_STORAGE_KEY);
@@ -22,7 +15,7 @@ export function storedTheme(): ThemeName {
   } catch {
     // Storage unavailable (private mode).
   }
-  return systemTheme();
+  return DEFAULT_THEME;
 }
 
 export function useThemeSwitch() {
