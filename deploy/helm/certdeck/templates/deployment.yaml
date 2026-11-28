@@ -72,6 +72,8 @@ spec:
             {{- end }}
             - name: CLUSTER_RESOURCE_NAMESPACE
               value: {{ .Values.certManager.clusterResourceNamespace | quote }}
+            - name: CERT_MANAGER_NAMESPACE
+              value: {{ .Values.certManager.namespace | quote }}
             {{- with .Values.rbac.namespaces }}
             - name: WATCH_NAMESPACES
               value: {{ join "," . | quote }}

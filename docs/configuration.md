@@ -59,13 +59,13 @@ described in [`values.yaml`](../deploy/helm/certdeck/values.yaml) and validated 
 | `auth.insecureCookies` (`false`)       | `AUTH_INSECURE_COOKIES`      | Testing over plain HTTP only.                                     |
 | `auth.bootstrapAdmin.existingSecret`   | `BOOTSTRAP_ADMIN_SECRET`     | Set only when non-empty; otherwise the app generates the Secret.  |
 | `certManager.clusterResourceNamespace` | `CLUSTER_RESOURCE_NAMESPACE` | Also always gets a Role when `rbac.namespaces` is set.            |
+| `certManager.namespace`                | `CERT_MANAGER_NAMESPACE`     | cert-manager Deployment whose version label is read (FR-CM-1).    |
 | `rbac.namespaces` (`[]`)               | `WATCH_NAMESPACES`           | Comma-joined; set only when non-empty.                            |
 | `ui.expiryWarningDays` (`30`)          | `EXPIRY_WARNING_DAYS`        |                                                                   |
 | `extraEnv`                             | any                          | Appended to the container environment.                            |
 
 Values without an environment variable: `image.*`, `imagePullSecrets`, `replicaCount`,
-`serviceAccount.*`, `rbac.create`, `certManager.namespace` (namespace of the cert-manager
-Deployment whose version label is read, FR-CM-1), `service.*`, `ingress.*`, `httpRoute.*`,
+`serviceAccount.*`, `rbac.create`, `service.*`, `ingress.*`, `httpRoute.*`,
 `resources`, `podSecurityContext`, `securityContext`, `podAnnotations`, `podLabels`,
 `nodeSelector`, `tolerations`, `affinity`.
 
