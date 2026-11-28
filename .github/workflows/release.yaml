@@ -1,0 +1,113 @@
+# FR-CI-2: on tag vX.Y.Z, publish the multi-arch image and the OCI Helm chart to ghcr.io and
+# create a GitHub release with the packaged chart attached.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      owner: ${{ steps.version.outputs.owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tag matches Chart version, appVersion and package.json
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          if ! [[ "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not of the form vX.Y.Z"; exit 1
+          fi
+          chart_field() {
+            awk -v k="$1" -F': *' '$1 == k { gsub(/["\047]/, "", $2); print $2 }' \
+              deploy/helm/certdeck/Chart.yaml
+          }
+          chart_version="$(chart_field version)"
+          app_version="$(chart_field appVersion)"
+          pkg_version="$(jq -r .version package.json)"
+          for pair in "Chart.yaml version:${chart_version}" "Chart.yaml appVersion:${app_version}" \
+                      "package.json version:${pkg_version}"; do
+            if [ "${pair##*:}" != "${tag}" ]; then
+              echo "::error::${pair%:*} is '${pair##*:}', tag is '${tag}'"; exit 1
+            fi
+          done
+          echo "version=${tag}" >> "${GITHUB_OUTPUT}"
+          # ghcr.io requires lowercase repository names.
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "${GITHUB_OUTPUT}"
+
+  image:
+    runs-on: ubuntu-latest
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ needs.verify.outputs.owner }}/certdeck
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+            REVISION=${{ github.sha }}
+
+  # Chart push and GitHub release in one job, so the attached .tgz is the one pushed to ghcr.io.
+  chart:
+    runs-on: ubuntu-latest
+    needs: [verify, image]
+    permissions:
+      contents: write
+      packages: write
+    env:
+      OWNER: ${{ needs.verify.outputs.owner }}
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - run: helm lint deploy/helm/certdeck --strict
+      - run: helm package deploy/helm/certdeck --destination dist
+      - name: Push chart to oci://ghcr.io/${{ env.OWNER }}/charts
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${REGISTRY_TOKEN}" | helm registry login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          helm push "dist/certdeck-${VERSION}.tgz" "oci://ghcr.io/${OWNER}/charts"
+          helm registry logout ghcr.io
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "dist/certdeck-${VERSION}.tgz" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            --verify-tag

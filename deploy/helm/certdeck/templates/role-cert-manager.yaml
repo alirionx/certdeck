@@ -1,0 +1,31 @@
+{{- /*
+§10, FR-CM-1: read the cert-manager Deployment's app.kubernetes.io/version label (best effort).
+*/ -}}
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "certdeck.fullname" . }}-cert-manager-version
+  namespace: {{ .Values.certManager.namespace }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [cert-manager]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "certdeck.fullname" . }}-cert-manager-version
+  namespace: {{ .Values.certManager.namespace }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "certdeck.fullname" . }}-cert-manager-version
+subjects:
+  {{- include "certdeck.subject" . | nindent 2 }}
+{{- end }}

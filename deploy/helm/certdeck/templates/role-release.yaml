@@ -1,0 +1,34 @@
+{{- /*
+§10: release namespace Role for the app's own CRDs (users, OIDC settings) and its Secrets (user
+password hashes, session key, bootstrap admin, OIDC client secret).
+*/ -}}
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "certdeck.fullname" . }}-app
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [certdeck.io]
+    resources: [users, users/status, oidcproviders, oidcproviders/status]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "certdeck.fullname" . }}-app
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "certdeck.fullname" . }}-app
+subjects:
+  {{- include "certdeck.subject" . | nindent 2 }}
+{{- end }}

@@ -1,0 +1,31 @@
+{{- /*
+§10: with rbac.namespaces empty, one ClusterRole holds everything. With rbac.namespaces set
+(FR-RBAC-1), the namespaced rules move to per-namespace Roles (role-namespaces.yaml) and this
+ClusterRole keeps only the cluster-wide parts.
+*/ -}}
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "certdeck.fullname" . }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+rules:
+  {{- include "certdeck.clusterRules" . | nindent 2 }}
+  {{- if not .Values.rbac.namespaces }}
+  {{- include "certdeck.namespacedRules" . | nindent 2 }}
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "certdeck.fullname" . }}
+  labels:
+    {{- include "certdeck.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "certdeck.fullname" . }}
+subjects:
+  {{- include "certdeck.subject" . | nindent 2 }}
+{{- end }}

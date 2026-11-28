@@ -1,0 +1,115 @@
+# FR-AUTH-3, requirements §7.1: certdeck users, stored in the release namespace.
+# Source of truth; deploy/helm/certdeck/crds/ holds an identical copy (checked in CI).
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: users.certdeck.io
+  labels:
+    app.kubernetes.io/name: certdeck
+    app.kubernetes.io/part-of: certdeck
+spec:
+  group: certdeck.io
+  names:
+    kind: User
+    listKind: UserList
+    plural: users
+    singular: user
+    categories:
+      - certdeck
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Display Name
+          type: string
+          jsonPath: .spec.displayName
+        - name: Source
+          type: string
+          jsonPath: .spec.source
+        - name: Disabled
+          type: boolean
+          jsonPath: .spec.disabled
+        - name: Last Login
+          type: date
+          jsonPath: .status.lastLoginAt
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: >-
+            A certdeck user. metadata.name is the username (DNS-1123, lowercase). Local users
+            reference a Secret with their argon2id password hash; the hash is never stored in the
+            User itself.
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - source
+              properties:
+                displayName:
+                  description: Human-readable name shown in the UI.
+                  type: string
+                  maxLength: 256
+                email:
+                  description: E-mail address (informational).
+                  type: string
+                  maxLength: 320
+                source:
+                  description: Where the user authenticates.
+                  type: string
+                  enum:
+                    - local
+                    - oidc
+                disabled:
+                  description: Disabled users cannot log in and are logged out on their next request.
+                  type: boolean
+                  default: false
+                passwordSecretRef:
+                  description: Secret key holding the argon2id password hash (source=local only).
+                  type: object
+                  required:
+                    - name
+                    - key
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    key:
+                      type: string
+                      maxLength: 253
+                oidc:
+                  description: Identity at the OIDC provider (source=oidc only).
+                  type: object
+                  required:
+                    - subject
+                    - issuer
+                  properties:
+                    subject:
+                      description: The "sub" claim.
+                      type: string
+                    issuer:
+                      description: The issuer URL ("iss" claim).
+                      type: string
+            status:
+              type: object
+              properties:
+                lastLoginAt:
+                  type: string
+                  format: date-time
+                passwordChangedAt:
+                  type: string
+                  format: date-time

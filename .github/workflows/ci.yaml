@@ -49,3 +49,56 @@ jobs:
             awk '{ if ($1 > 250*1024*1024) { print "image too large: " $1; exit 1 } }'
       - if: failure()
         run: docker logs certdeck || true
+
+  # FR-HELM-5: lint, render the main value variants and validate them with kubeconform.
+  helm:
+    runs-on: ubuntu-latest
+    env:
+      CHART: deploy/helm/certdeck
+      KUBECONFORM_VERSION: v0.8.0
+      KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - name: Chart CRDs are identical to deploy/crds
+        run: diff -r deploy/crds "${CHART}/crds"
+      - name: Versions in sync (package.json, Chart version and appVersion)
+        run: |
+          chart_field() {
+            awk -v k="$1" -F': *' '$1 == k { gsub(/["\047]/, "", $2); print $2 }' "${CHART}/Chart.yaml"
+          }
+          pkg="$(jq -r .version package.json)"
+          for v in "$(chart_field version)" "$(chart_field appVersion)"; do
+            [ "$v" = "$pkg" ] || { echo "::error::Chart.yaml ($v) != package.json ($pkg)"; exit 1; }
+          done
+      - name: Install kubeconform
+        run: |
+          curl -fsSLo "${RUNNER_TEMP}/kubeconform.tar.gz" \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  ${RUNNER_TEMP}/kubeconform.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf "${RUNNER_TEMP}/kubeconform.tar.gz" -C "${RUNNER_TEMP}/bin" kubeconform
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+      - run: helm lint "${CHART}" --strict
+      - name: Render variants
+        run: |
+          out="${RUNNER_TEMP}/renders"
+          mkdir -p "${out}"
+          helm template t "${CHART}" -n certdeck > "${out}/default.yaml"
+          helm template t "${CHART}" -n certdeck --set ingress.enabled=true > "${out}/ingress.yaml"
+          helm template t "${CHART}" -n certdeck --set httpRoute.enabled=true > "${out}/httproute.yaml"
+          helm template t "${CHART}" -n certdeck --set 'rbac.namespaces={a,b}' > "${out}/namespaces.yaml"
+          helm template t "${CHART}" -n certdeck \
+            --set auth.oidc.enabled=true \
+            --set auth.oidc.issuerURL=https://idp.example.com \
+            --set auth.oidc.clientID=certdeck \
+            --set auth.oidc.existingSecret=certdeck-oidc > "${out}/oidc.yaml"
+      # CRDs are not validated here: kubeconform has no schema for CustomResourceDefinition.
+      - name: kubeconform
+        run: |
+          kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            "${RUNNER_TEMP}"/renders/*.yaml

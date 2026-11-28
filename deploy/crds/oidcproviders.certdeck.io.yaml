@@ -1,0 +1,107 @@
+# FR-AUTH-3, requirements §7.1: OIDC login settings (singleton named "default") in the release
+# namespace. Source of truth; deploy/helm/certdeck/crds/ holds an identical copy (checked in CI).
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: oidcproviders.certdeck.io
+  labels:
+    app.kubernetes.io/name: certdeck
+    app.kubernetes.io/part-of: certdeck
+spec:
+  group: certdeck.io
+  names:
+    kind: OIDCProvider
+    listKind: OIDCProviderList
+    plural: oidcproviders
+    singular: oidcprovider
+    categories:
+      - certdeck
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Enabled
+          type: boolean
+          jsonPath: .spec.enabled
+        - name: Issuer
+          type: string
+          jsonPath: .spec.issuerURL
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: >-
+            OIDC login settings for certdeck. The client secret is only referenced, never stored in
+            this object.
+          type: object
+          required:
+            - spec
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              properties:
+                enabled:
+                  description: Show the OIDC login button and accept OIDC logins.
+                  type: boolean
+                  default: false
+                displayName:
+                  description: Label of the login button.
+                  type: string
+                  maxLength: 128
+                issuerURL:
+                  description: Issuer URL; discovery uses <issuerURL>/.well-known/openid-configuration.
+                  type: string
+                clientID:
+                  type: string
+                clientSecretRef:
+                  description: Secret key in the release namespace holding the client secret.
+                  type: object
+                  required:
+                    - name
+                    - key
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    key:
+                      type: string
+                      maxLength: 253
+                redirectURL:
+                  description: Callback URL; derived from the request when empty.
+                  type: string
+                scopes:
+                  type: array
+                  items:
+                    type: string
+                usernameClaim:
+                  description: Claim used as username (fallback email, then sub).
+                  type: string
+                autoProvision:
+                  description: Create a User on first login.
+                  type: boolean
+                allowedGroups:
+                  description: If set, only members of these groups may log in (not roles).
+                  type: array
+                  items:
+                    type: string
+                groupsClaim:
+                  type: string
+                allowedEmailDomains:
+                  description: If set, only users with an e-mail in these domains may log in.
+                  type: array
+                  items:
+                    type: string
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true

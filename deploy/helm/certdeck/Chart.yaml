@@ -1,0 +1,17 @@
+apiVersion: v2
+name: certdeck
+description: A web UI for cert-manager (Certificates, Issuers, CA wizard, import and export)
+type: application
+# version and appVersion must match the release tag and the root package.json (FR-CI-2).
+version: 0.1.0
+appVersion: '0.1.0'
+kubeVersion: '>=1.29.0-0'
+home: https://github.com/alirionx/certdeck
+sources:
+  - https://github.com/alirionx/certdeck
+keywords:
+  - cert-manager
+  - certificates
+  - tls
+  - pki
+# FR-HELM-4: no dependency on cert-manager; it is installed separately.

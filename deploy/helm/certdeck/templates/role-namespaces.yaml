@@ -1,0 +1,32 @@
+{{- /*
+FR-RBAC-1: with rbac.namespaces set, one Role + RoleBinding per listed namespace plus the cluster
+resource namespace, instead of the namespaced parts of the ClusterRole.
+*/ -}}
+{{- if and .Values.rbac.create .Values.rbac.namespaces }}
+{{- range $namespace := include "certdeck.rbacNamespaces" $ | fromJsonArray }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "certdeck.fullname" $ }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "certdeck.labels" $ | nindent 4 }}
+rules:
+  {{- include "certdeck.namespacedRules" $ | nindent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "certdeck.fullname" $ }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "certdeck.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "certdeck.fullname" $ }}
+subjects:
+  {{- include "certdeck.subject" $ | nindent 2 }}
+{{- end }}
+{{- end }}

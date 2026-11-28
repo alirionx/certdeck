@@ -1,0 +1,50 @@
+{{- $fullname := include "certdeck.fullname" . -}}
+certdeck {{ .Chart.AppVersion }} has been installed as "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+1. Open the UI:
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+     http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else if .Values.httpRoute.enabled }}
+{{- range .Values.httpRoute.hostnames }}
+     https://{{ . }}
+{{- end }}
+{{- else }}
+     kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $fullname }} 8080:{{ .Values.service.port }}
+   and open http://localhost:8080
+{{- end }}
+
+{{- if eq .Values.auth.mode "disabled" }}
+
+WARNING: auth.mode=disabled. Authentication is OFF: anyone who can reach the UI has full access to
+cert-manager resources and Secrets (including private keys). Only use this behind another
+authenticating proxy.
+{{- else }}
+
+2. Log in:
+{{- if .Values.auth.local.enabled }}
+{{- if .Values.auth.bootstrapAdmin.existingSecret }}
+   The first user is created from the Secret "{{ .Values.auth.bootstrapAdmin.existingSecret }}"
+   (keys username and password).
+{{- else }}
+   The first user is "admin". Read the generated password (available once the pod has started):
+
+     kubectl -n {{ .Release.Namespace }} get secret {{ $fullname }}-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d
+
+   Change the password after the first login.
+{{- end }}
+{{- end }}
+{{- if .Values.auth.oidc.enabled }}
+   OIDC login is preconfigured from the Helm values on first start. Afterwards, manage it in
+   Settings -> Authentication; changing auth.oidc.* later has no effect.
+{{- end }}
+{{- if and (not .Values.auth.local.enabled) (not .Values.auth.oidc.enabled) }}
+
+WARNING: auth.local.enabled=false and auth.oidc.enabled=false. Nobody can log in unless an
+OIDCProvider is already configured.
+{{- end }}
+{{- end }}
+
+cert-manager is not installed by this chart. Without it, certdeck starts in disabled mode and
+shows install instructions.

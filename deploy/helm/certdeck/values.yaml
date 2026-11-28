@@ -1,0 +1,165 @@
+# Default values for certdeck (FR-HELM-2). The chart maps them to environment variables, see
+# docs/configuration.md ("Helm values"). cert-manager is NOT installed by this chart (FR-HELM-4).
+
+image:
+  repository: ghcr.io/alirionx/certdeck
+  # Defaults to the chart appVersion.
+  tag: ''
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+nameOverride: ''
+fullnameOverride: ''
+
+# Several replicas share the session key Secret; the login rate limit is per replica (FR-AUTH-10).
+replicaCount: 1
+
+# Log level of the backend (LOG_LEVEL): fatal, error, warn, info, debug, trace.
+logLevel: info
+
+certManager:
+  # Namespace where cert-manager runs. The chart grants `get` on the `cert-manager` Deployment
+  # there, so the UI can show the cert-manager version (best effort, FR-CM-1).
+  namespace: cert-manager
+  # cert-manager's --cluster-resource-namespace: where ClusterIssuer secrets live (FR-ISS-5).
+  clusterResourceNamespace: cert-manager
+
+rbac:
+  # Create the ClusterRole/Role objects and bindings (§10). false: bring your own RBAC.
+  create: true
+  # Namespaces the app may use (FR-RBAC-1). Empty: all namespaces (ClusterRole).
+  # If set, namespaced permissions become a Role + RoleBinding per listed namespace; the cluster
+  # resource namespace is added automatically. ClusterIssuers, namespaces, events and signer
+  # approval stay in a smaller ClusterRole. The list is also passed to the app (WATCH_NAMESPACES).
+  namespaces: []
+
+serviceAccount:
+  create: true
+  # Name of the ServiceAccount; defaults to the release fullname.
+  name: ''
+  # e.g. for workload identity.
+  annotations: {}
+
+auth:
+  # auto: authentication enabled in-cluster (always the case with this chart).
+  # enabled / disabled override it. "disabled" gives everyone who can reach the UI full access to
+  # cert-manager resources and secrets; use it only behind another authenticating proxy.
+  mode: auto
+  local:
+    # Local username/password login. false hides the form and disables the login API (FR-AUTH-21).
+    enabled: true
+  # Absolute session lifetime and idle timeout (Go-style durations, e.g. 12h, 90m).
+  sessionTTL: 12h
+  sessionIdleTimeout: 2h
+  # Drop the Secure cookie flag. Only for testing over plain HTTP (not needed for localhost).
+  insecureCookies: false
+  bootstrapAdmin:
+    # Existing Secret in the release namespace with keys `username` and `password` for the first
+    # user (FR-BOOT-1/2). Empty: the app generates `<fullname>-bootstrap-admin` (user `admin`,
+    # random password) on first start if no user exists.
+    existingSecret: ''
+  # OIDC preset (FR-AUTH-24, ADR-0003). The app creates the OIDCProvider `default` from these
+  # values on startup ONLY IF IT DOES NOT EXIST YET. Afterwards the UI (Settings -> Authentication)
+  # is the source of truth: changing these values later has no effect on an existing provider.
+  oidc:
+    enabled: false
+    displayName: Sign in with SSO
+    # e.g. https://idp.example.com/realms/main (required when enabled)
+    issuerURL: ''
+    # Required when enabled.
+    clientID: ''
+    # Existing Secret in the release namespace with the client secret. Empty: public client.
+    existingSecret: ''
+    existingSecretKey: clientSecret
+    # e.g. https://certs.example.com/api/v1/auth/oidc/callback. Empty: derived from the request.
+    redirectURL: ''
+    scopes:
+      - openid
+      - profile
+      - email
+    # Claim used as username (fallback: email, then sub).
+    usernameClaim: preferred_username
+    groupsClaim: groups
+    # Create a User on first login; false rejects unknown users.
+    autoProvision: true
+    # Optional login restrictions (not roles).
+    allowedGroups: []
+    allowedEmailDomains: []
+
+ui:
+  # "Expiring soon" threshold on the dashboard, in days (FR-DASH-2).
+  expiryWarningDays: 30
+
+apiDocs:
+  # Serve the OpenAPI UI at /api/docs.
+  enabled: false
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ''
+  # e.g. cert-manager.io/cluster-issuer: letsencrypt
+  annotations: {}
+  hosts:
+    - host: certs.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  # - secretName: certdeck-tls
+  #   hosts: [certs.example.com]
+  tls: []
+
+# Gateway API HTTPRoute (gateway.networking.k8s.io/v1). Requires the Gateway API CRDs.
+httpRoute:
+  enabled: false
+  annotations: {}
+  parentRefs:
+    - name: gateway
+      namespace: gateway-system
+      sectionName: https
+  hostnames:
+    - certs.example.com
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+podAnnotations: {}
+podLabels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Additional environment variables for the container, e.g.
+# - name: CERT_MANAGER_CHECK_INTERVAL
+#   value: 15s
+extraEnv: []
