@@ -2,6 +2,9 @@ import pino from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config/env.js';
 import type { AppContext } from './context.js';
+import { CertManagerDiscovery } from './k8s/cert-manager.js';
+import { Kube } from './k8s/kube.js';
+import { KubeRestClient } from './k8s/rest.js';
 import { loggerOptions } from './logger.js';
 
 async function main(): Promise<void> {
@@ -13,17 +16,28 @@ async function main(): Promise<void> {
     'starting certdeck',
   );
 
-  // M0 skeleton: Kubernetes wiring follows in M1.
+  const rest = KubeRestClient.fromEnvironment(config.mode === 'in-cluster');
+  logger.info({ server: rest.serverUrl }, 'using Kubernetes API');
+  const kube = new Kube(rest, config.watchNamespaces);
+  const certManager = new CertManagerDiscovery(kube, {
+    namespace: config.clusterResourceNamespace,
+    intervalMs: config.certManagerCheckIntervalMs,
+    log: logger,
+  });
   const ctx: AppContext = {
     config,
-    certManager: {
-      current: () => ({ installed: false, missingResources: [] }),
-      recheck: async () => ({ installed: false, missingResources: [] }),
-    },
-    kubeReachable: async () => true,
+    certManager,
+    kube,
+    kubeReachable: () => kube.ping().catch(() => false),
   };
+  const initial = await certManager.start();
+  logger.info(
+    initial,
+    initial.installed ? 'cert-manager detected' : 'cert-manager not found: disabled mode',
+  );
 
   const app = await buildApp(ctx, { logger });
+  app.addHook('onClose', async () => certManager.stop());
   await app.listen({ port: config.port, host: config.host });
 
   // NFR-OPS-1: graceful shutdown; in-flight requests finish, then the process exits.

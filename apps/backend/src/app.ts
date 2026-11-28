@@ -12,7 +12,13 @@ import type { AppContext } from './context.js';
 import { registerCsrfGuard } from './http/csrf.js';
 import { registerErrorHandler } from './http/errors.js';
 import { registerStatic } from './http/static.js';
+import { acmeRoutes } from './routes/acme.js';
+import { certificateRequestRoutes } from './routes/certificaterequests.js';
+import { certificateRoutes } from './routes/certificates.js';
+import { coreRoutes } from './routes/core.js';
+import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
+import { clusterIssuerRoutes, issuerRoutes } from './routes/issuers.js';
 import { systemRoutes } from './routes/system.js';
 
 /** Upload limit per request (FR-IMP-5). */
@@ -73,6 +79,13 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}) {
   await app.register(
     async (api) => {
       await api.register(systemRoutes(ctx));
+      await api.register(coreRoutes(ctx));
+      await api.register(dashboardRoutes(ctx));
+      await api.register(certificateRoutes(ctx));
+      await api.register(certificateRequestRoutes(ctx));
+      await api.register(issuerRoutes(ctx));
+      await api.register(clusterIssuerRoutes(ctx));
+      await api.register(acmeRoutes(ctx));
     },
     { prefix: '/api/v1' },
   );

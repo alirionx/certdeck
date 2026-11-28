@@ -27,7 +27,7 @@ Design reference: **https://github.com/alirionx/capi-navigator**. Before buildin
 - **Package manager:** pnpm workspaces (monorepo)
 - **Backend:** Fastify 5, `fastify-type-provider-zod`, `@fastify/swagger` (OpenAPI 3.1 from Zod), `@fastify/static`, `@fastify/secure-session`, `@fastify/helmet`, `@fastify/rate-limit`, `@fastify/multipart`, pino
 - **Kubernetes:** `@kubernetes/client-node`
-- **Crypto:** `@peculiar/x509` (parsing X.509/CSR), Node `crypto` (private keys; PKCS#12 deferred, ADR-0001), `archiver` or `yazl` (ZIP), `@node-rs/argon2` (password hashing)
+- **Crypto:** `@peculiar/asn1-x509` / `@peculiar/asn1-csr` + Node `crypto` (parsing X.509/CSR; `@peculiar/x509` pulls in tsyringe/reflect-metadata), Node `crypto` (private keys; PKCS#12 deferred, ADR-0001), `archiver` or `yazl` (ZIP), `@node-rs/argon2` (password hashing)
 - **OIDC:** `openid-client` (v6, Authorization Code + PKCE)
 - **Frontend:** Vue 3 + Vite, Vuetify 4, Pinia, Vue Router, Monaco editor (`@guolao/vue-monaco-editor` or equivalent), light/dark theme
 - **Shared:** Zod schemas and pure helpers in `packages/shared` (API types, resource builders such as the CA wizard object set)

@@ -41,7 +41,7 @@ describe('system status (FR-CM-3)', () => {
     expect(res.json()).toMatchObject({
       mode: 'local',
       authEnabled: false,
-      certManager: { installed: true, version: 'v1.19.1', missingResources: [] },
+      certManager: { installed: true, version: 'v1.21.3', missingResources: [] },
       appVersion: '0.0.0-dev',
       expiryWarningDays: 30,
       clusterResourceNamespace: 'cert-manager',

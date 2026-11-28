@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { IssuerDetailSchema } from '@certdeck/shared';
+import ChainCard from '../components/detail/ChainCard.vue';
+import ConditionsCard from '../components/detail/ConditionsCard.vue';
+import DetailPage from '../components/detail/DetailPage.vue';
+import InfoRows from '../components/detail/InfoRows.vue';
+import MetadataCard from '../components/detail/MetadataCard.vue';
+import RelatedCard from '../components/detail/RelatedCard.vue';
+import ExpiryChip from '../components/ExpiryChip.vue';
+import StatusChip from '../components/StatusChip.vue';
+import { resourceRoute } from '../composables/links.js';
+import { useResourceDetail } from '../composables/resource-detail.js';
+import { useSystemStore } from '../stores/system.js';
+
+/** FR-ISS-2: type-specific detail of an Issuer or ClusterIssuer. */
+const props = defineProps<{ ns?: string; name: string }>();
+const cluster = computed(() => !props.ns);
+const system = useSystemStore();
+const { data, error, loading, refresh } = useResourceDetail(
+  () => (cluster.value ? `clusterissuers/${props.name}` : `issuers/${props.ns}/${props.name}`),
+  IssuerDetailSchema,
+);
+const s = computed(() => data.value?.summary);
+const rows = computed(() => {
+  const d = data.value;
+  if (!d) return [];
+  const r: { label: string; value?: string | null; slot?: string }[] = [
+    { label: 'Type', value: d.summary.type },
+  ];
+  if (d.summary.type === 'CA') {
+    r.push({ label: 'CA secret', value: d.summary.caSecretName ?? null });
+    if (cluster.value) {
+      r.push({
+        label: 'Secret namespace',
+        value: system.status?.clusterResourceNamespace ?? 'cert-manager',
+      });
+    }
+  }
+  if (d.acme) {
+    r.push(
+      { label: 'ACME server', value: d.acme.server ?? null },
+      { label: 'Email', value: d.acme.email ?? null },
+      { label: 'Account status', value: d.acme.accountStatus ?? null },
+      { label: 'Account URI', value: d.acme.accountURI ?? null },
+      { label: 'Account key secret', value: d.acme.privateKeySecretName ?? null },
+      { label: 'Solvers', value: d.acme.solvers.join(', ') || null },
+    );
+  }
+  return r;
+});
+const certHeaders = [
+  { title: 'Name', key: 'name' },
+  { title: 'Ready', key: 'ready' },
+  { title: 'Not after', key: 'notAfter' },
+];
+</script>
+
+<template>
+  <DetailPage
+    :kind="cluster ? 'ClusterIssuer' : 'Issuer'"
+    :name="name"
+    :namespace="ns"
+    :back="
+      cluster
+        ? { to: { name: 'clusterissuers' }, label: 'Cluster Issuers' }
+        : { to: { name: 'issuers' }, label: 'Issuers' }
+    "
+    :object="data?.object"
+    :ready="s?.ready"
+    :ready-reason="s?.readyReason"
+    :ready-message="s?.readyMessage"
+    :error="error"
+    :loading="loading"
+    @refresh="refresh"
+  >
+    <v-row v-if="data">
+      <v-col cols="12" lg="6">
+        <v-card border class="mb-4">
+          <v-card-title class="text-title-medium">Spec</v-card-title>
+          <InfoRows :rows="rows" />
+          <v-card-text
+            v-if="cluster && data.summary.type === 'CA'"
+            class="text-body-small text-medium-emphasis pt-0"
+          >
+            ClusterIssuer secrets must live in the cluster resource namespace.
+          </v-card-text>
+        </v-card>
+        <ConditionsCard :object="data.object" class="mb-4" />
+        <RelatedCard :items="data.related" class="mb-4" />
+        <MetadataCard :object="data.object" />
+      </v-col>
+      <v-col cols="12" lg="6">
+        <template v-if="data.caSecret">
+          <ChainCard
+            v-if="data.caSecret.certificates"
+            title="CA certificate"
+            :chain="data.caSecret.certificates"
+            class="mb-4"
+          />
+          <v-alert v-else type="warning" variant="tonal" class="mb-4">{{
+            data.caSecret.error ??
+            `Secret ${data.caSecret.secretNamespace}/${data.caSecret.secretName} not found`
+          }}</v-alert>
+        </template>
+        <v-card border>
+          <v-card-title class="text-title-medium"
+            >Issued certificates ({{ data.issuedCertificates.length }})</v-card-title
+          >
+          <v-data-table
+            :headers="certHeaders"
+            :items="data.issuedCertificates"
+            density="compact"
+            :items-per-page="10"
+            no-data-text="No certificates use this issuer"
+          >
+            <template #[`item.name`]="{ item }">
+              <router-link :to="resourceRoute('Certificate', item.name, item.namespace)!">{{
+                item.name
+              }}</router-link>
+              <span class="text-body-small text-medium-emphasis ml-2">{{ item.namespace }}</span>
+            </template>
+            <template #[`item.ready`]="{ item }"
+              ><StatusChip :status="item.ready" size="x-small"
+            /></template>
+            <template #[`item.notAfter`]="{ item }"
+              ><ExpiryChip :not-after="item.notAfter"
+            /></template>
+          </v-data-table>
+        </v-card>
+      </v-col>
+    </v-row>
+  </DetailPage>
+</template>

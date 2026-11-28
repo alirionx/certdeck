@@ -6,6 +6,7 @@ import { onCertManagerMissing } from './api/client.js';
 import AppLogo from './components/AppLogo.vue';
 import CertManagerMissing from './components/CertManagerMissing.vue';
 import GlobalBanners from './components/GlobalBanners.vue';
+import NamespaceSelector from './components/NamespaceSelector.vue';
 import { usePolling } from './composables/polling.js';
 import { useThemeSwitch } from './composables/theme.js';
 import { routes, type NavGroup } from './router/index.js';
@@ -43,6 +44,7 @@ const navGroups = computed(() =>
       .filter((r) => r.meta?.title && r.meta.navGroup === g.group)
       .map((r) => ({
         to: r.path,
+        name: String(r.name),
         title: r.meta!.title!,
         icon: r.meta!.icon ?? 'mdi-circle-small',
         disabled: !!r.meta!.requiresCertManager && !system.certManagerInstalled,
@@ -80,6 +82,7 @@ const navGroups = computed(() =>
             :key="item.to"
             :to="item.to"
             :exact="item.to === '/'"
+            :active="route.name === item.name || route.meta.navParent === item.name"
             :prepend-icon="item.icon"
             :title="item.title"
             :disabled="item.disabled"
@@ -106,7 +109,7 @@ const navGroups = computed(() =>
     <v-app-bar v-if="fullLayout" flat density="comfortable" class="topbar">
       <v-app-bar-nav-icon v-if="!mdAndUp" aria-label="Open navigation" @click="drawer = !drawer" />
       <v-spacer />
-      <div id="appbar-actions" class="d-flex align-center ga-2" />
+      <NamespaceSelector v-if="system.certManagerInstalled" class="mr-2" />
       <v-btn
         :href="REPOSITORY_URL"
         target="_blank"

@@ -1,4 +1,5 @@
 import type { Config } from './config/env.js';
+import type { Kube } from './k8s/kube.js';
 
 /** Result of the cert-manager discovery check (FR-CM-1). */
 export interface CertManagerState {
@@ -19,6 +20,7 @@ export interface CertManagerDetector {
 export interface AppContext {
   config: Config;
   certManager: CertManagerDetector;
+  kube: Kube;
   /** True if the Kubernetes API answers (readiness, FR-HELM-3). */
   kubeReachable: () => Promise<boolean>;
 }

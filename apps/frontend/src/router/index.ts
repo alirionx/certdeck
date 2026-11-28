@@ -13,6 +13,8 @@ declare module 'vue-router' {
     requiresCertManager?: boolean;
     /** Reachable without a session (login). */
     public?: boolean;
+    /** Navigation entry to highlight on detail pages. */
+    navParent?: string;
   }
 }
 
@@ -35,7 +37,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/certificates',
     name: 'certificates',
-    component: placeholder,
+    component: () => import('../views/CertificatesView.vue'),
     meta: {
       title: 'Certificates',
       icon: 'mdi-certificate-outline',
@@ -46,7 +48,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/certificaterequests',
     name: 'certificaterequests',
-    component: placeholder,
+    component: () => import('../views/CertificateRequestsView.vue'),
     meta: {
       title: 'Certificate Requests',
       icon: 'mdi-file-sign',
@@ -57,7 +59,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/issuers',
     name: 'issuers',
-    component: placeholder,
+    component: () => import('../views/IssuersView.vue'),
     meta: {
       title: 'Issuers',
       icon: 'mdi-stamper',
@@ -68,7 +70,8 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/clusterissuers',
     name: 'clusterissuers',
-    component: placeholder,
+    component: () => import('../views/IssuersView.vue'),
+    props: { cluster: true },
     meta: {
       title: 'Cluster Issuers',
       icon: 'mdi-earth',
@@ -101,7 +104,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/acme/orders',
     name: 'orders',
-    component: placeholder,
+    component: () => import('../views/OrdersView.vue'),
     meta: {
       title: 'Orders',
       icon: 'mdi-receipt-text-outline',
@@ -112,7 +115,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/acme/challenges',
     name: 'challenges',
-    component: placeholder,
+    component: () => import('../views/ChallengesView.vue'),
     meta: {
       title: 'Challenges',
       icon: 'mdi-flag-checkered',
@@ -137,6 +140,56 @@ export const routes: RouteRecordRaw[] = [
     name: 'about',
     component: () => import('../views/AboutView.vue'),
     meta: { title: 'About / System', icon: 'mdi-information-outline', navGroup: 'settings' },
+  },
+  // Detail views (FR-GEN-2); not listed in the navigation.
+  {
+    path: '/certificates/:ns/:name',
+    name: 'certificate',
+    component: () => import('../views/CertificateDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'certificates' },
+  },
+  {
+    path: '/certificaterequests/:ns/:name',
+    name: 'certificaterequest',
+    component: () => import('../views/CertificateRequestDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'certificaterequests' },
+  },
+  {
+    path: '/issuers/:ns/:name',
+    name: 'issuer',
+    component: () => import('../views/IssuerDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'issuers' },
+  },
+  {
+    path: '/clusterissuers/:name',
+    name: 'clusterissuer',
+    component: () => import('../views/IssuerDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'clusterissuers' },
+  },
+  {
+    path: '/acme/orders/:ns/:name',
+    name: 'order',
+    component: () => import('../views/OrderDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'orders' },
+  },
+  {
+    path: '/acme/challenges/:ns/:name',
+    name: 'challenge',
+    component: () => import('../views/ChallengeDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'challenges' },
+  },
+  {
+    path: '/imported/:ns/:name',
+    name: 'imported-detail',
+    component: placeholder,
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'imported' },
   },
   {
     path: '/:pathMatch(.*)*',
