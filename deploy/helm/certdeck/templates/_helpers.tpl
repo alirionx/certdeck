@@ -98,4 +98,11 @@ Rules for the namespaced cert-manager resources and Secrets (§10). Used in the 
 - apiGroups: [""]
   resources: [events, namespaces]
   verbs: [get, list, watch]
+# FR-CM-1 (best effort): read the version label of the cert-manager Deployment. Cluster-scoped but
+# limited to that one name, so the install works before cert-manager and its namespace exist
+# (ADR-0005).
+- apiGroups: [apps]
+  resources: [deployments]
+  resourceNames: [cert-manager]
+  verbs: [get]
 {{- end }}

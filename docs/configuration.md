@@ -97,6 +97,8 @@ UI (Settings → Authentication) is the source of truth: changing these values l
 - `rbac.namespaces: [a, b]`: a Role + RoleBinding in `a`, `b` and the cluster resource namespace
   for Certificates, CertificateRequests, Issuers, ACME Orders/Challenges and Secrets; a smaller
   ClusterRole keeps ClusterIssuers, signer approval and read access to events and namespaces.
-- Always: a Role in the release namespace for `users`/`oidcproviders.certdeck.io` and Secrets, and
-  a Role in `certManager.namespace` allowing `get` on the `cert-manager` Deployment.
+  All listed namespaces and the cluster resource namespace must exist before installing.
+- Always: a Role in the release namespace for `users`/`oidcproviders.certdeck.io` and Secrets.
+  The ClusterRole allows `get` on Deployments named `cert-manager` (version display, ADR-0005), so
+  the chart also installs before cert-manager.
 - `rbac.create: false` creates none of these objects.

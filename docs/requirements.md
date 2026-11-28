@@ -346,7 +346,7 @@ Default (all namespaces) — ClusterRole:
 | `acme.cert-manager.io` | orders, challenges | get, list, watch, delete |
 | `""` | secrets | get, list, watch, create, update, patch, delete |
 | `""` | events, namespaces | get, list, watch |
-| `apps` | deployments (namespace `cert-manager` only, Role) | get (version detection, optional) |
+| `apps` | deployments (resourceNames `cert-manager` only, ADR-0005) | get (version detection, optional) |
 
 Release namespace — Role: `certdeck.io` users, oidcproviders (all verbs + status); secrets (for user password hashes, session key, bootstrap).
 

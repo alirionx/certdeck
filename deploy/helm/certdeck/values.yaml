@@ -19,8 +19,8 @@ replicaCount: 1
 logLevel: info
 
 certManager:
-  # Namespace where cert-manager runs. The chart grants `get` on the `cert-manager` Deployment
-  # there, so the UI can show the cert-manager version (best effort, FR-CM-1).
+  # Namespace where cert-manager runs; the UI reads the version of its `cert-manager`
+  # Deployment there (best effort, FR-CM-1). The namespace does not need to exist at install time.
   namespace: cert-manager
   # cert-manager's --cluster-resource-namespace: where ClusterIssuer secrets live (FR-ISS-5).
   clusterResourceNamespace: cert-manager
@@ -29,6 +29,7 @@ rbac:
   # Create the ClusterRole/Role objects and bindings (§10). false: bring your own RBAC.
   create: true
   # Namespaces the app may use (FR-RBAC-1). Empty: all namespaces (ClusterRole).
+  # Every listed namespace and the cluster resource namespace must exist before installing.
   # If set, namespaced permissions become a Role + RoleBinding per listed namespace; the cluster
   # resource namespace is added automatically. ClusterIssuers, namespaces, events and signer
   # approval stay in a smaller ClusterRole. The list is also passed to the app (WATCH_NAMESPACES).
