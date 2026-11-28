@@ -48,7 +48,19 @@ const headers = [
         v-model:status="status"
         :loading="loading"
         @refresh="refresh"
-      />
+      >
+        <v-btn variant="tonal" prepend-icon="mdi-code-braces" @click="yamlOpen = true"
+          >From YAML</v-btn
+        >
+        <v-btn
+          color="primary"
+          variant="flat"
+          prepend-icon="mdi-plus"
+          :to="{ name: 'certificate-new' }"
+          data-testid="new-certificate"
+          >New certificate</v-btn
+        >
+      </ListToolbar>
     </PageHeader>
     <ErrorAlert v-if="error" :error="error" class="mb-4" />
     <v-card border class="table-card">
@@ -117,6 +129,12 @@ const headers = [
         </template>
       </v-data-table>
     </v-card>
+    <YamlCreateDialog
+      v-model="yamlOpen"
+      :template="certificateTemplate(namespaces.selected[0] ?? 'default')"
+      title="New certificate from YAML"
+      @created="refresh"
+    />
     <YamlCreateDialog
       v-model="yamlOpen"
       :template="certificateTemplate(namespaces.selected[0] ?? 'default')"

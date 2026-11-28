@@ -53,7 +53,19 @@ const headers = computed(() => [
         v-model:status="status"
         :loading="loading"
         @refresh="refresh"
-      />
+      >
+        <v-btn variant="tonal" prepend-icon="mdi-code-braces" @click="yamlOpen = true"
+          >From YAML</v-btn
+        >
+        <v-btn
+          color="primary"
+          variant="flat"
+          prepend-icon="mdi-plus"
+          :to="{ name: cluster ? 'clusterissuer-new' : 'issuer-new' }"
+          data-testid="new-issuer"
+          >{{ cluster ? 'New cluster issuer' : 'New issuer' }}</v-btn
+        >
+      </ListToolbar>
     </PageHeader>
     <ErrorAlert v-if="error" :error="error" class="mb-4" />
     <v-card border class="table-card">
@@ -100,6 +112,12 @@ const headers = computed(() => [
         </template>
       </v-data-table>
     </v-card>
+    <YamlCreateDialog
+      v-model="yamlOpen"
+      :template="issuerYamlTemplate(!!cluster, namespaces.selected[0] ?? 'default')"
+      :title="`New ${kind} from YAML`"
+      @created="refresh"
+    />
     <YamlCreateDialog
       v-model="yamlOpen"
       :template="issuerYamlTemplate(!!cluster, namespaces.selected[0] ?? 'default')"
