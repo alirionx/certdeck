@@ -1,0 +1,23 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Local environment and credentials: never commit these
+.env
+.env.*
+!.env.example
+.kube/
+*.kubeconfig
+kubeconfig*
+!**/kubeconfig*.ts
+# Key material is never committed, except clearly marked test fixtures.
+*.pem
+*.key
+!apps/backend/test/fixtures/**
+
+# Editors / OS
+.DS_Store
+.idea/
+*.log

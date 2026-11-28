@@ -1,0 +1,33 @@
+{
+  "name": "certdeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "build": "pnpm --filter @certdeck/shared build && pnpm --filter @certdeck/backend build && pnpm --filter @certdeck/frontend build",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:coverage": "pnpm --filter @certdeck/shared --filter @certdeck/backend test:coverage",
+    "kind:up": "bash scripts/kind-up.sh",
+    "kind:down": "bash scripts/kind-down.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "eslint": "~10.15.0",
+    "eslint-config-prettier": "~10.1.8",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vue-eslint-parser": "^10.4.2"
+  }
+}

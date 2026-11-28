@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  esbuild: true
+  # sodium-native (secure-session) ships prebuilt binaries; its install script is not needed.
+  sodium-native: false

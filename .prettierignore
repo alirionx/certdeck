@@ -1,0 +1,9 @@
+dist/
+coverage/
+pnpm-lock.yaml
+docs/requirements.md
+CLAUDE.md
+deploy/helm/**/templates/
+deploy/helm/**/crds/
+deploy/crds/
+apps/backend/test/fixtures/

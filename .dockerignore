@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.kube
+.env
+.env.*
+deploy
+docs
+apps/backend/test
