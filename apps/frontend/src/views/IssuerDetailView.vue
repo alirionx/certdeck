@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { IssuerDetailSchema } from '@certdeck/shared';
 import { apiVoid } from '../api/client.js';
 import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
+import ExportDialog from '../components/ExportDialog.vue';
 import ChainCard from '../components/detail/ChainCard.vue';
 import ConditionsCard from '../components/detail/ConditionsCard.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
@@ -27,6 +28,7 @@ const { data, error, loading, refresh } = useResourceDetail(
 const s = computed(() => data.value?.summary);
 const router = useRouter();
 const deleting = ref(false);
+const exporting = ref(false);
 const hasForm = computed(() => ['SelfSigned', 'CA', 'ACME'].includes(s.value?.type ?? ''));
 const editRoute = computed(() =>
   cluster.value
@@ -92,6 +94,14 @@ const certHeaders = [
     @refresh="refresh"
   >
     <template #actions>
+      <v-btn
+        v-if="s?.type === 'CA'"
+        variant="tonal"
+        prepend-icon="mdi-download"
+        :disabled="!data?.caSecret?.certificates"
+        @click="exporting = true"
+        >Export CA</v-btn
+      >
       <v-btn v-if="hasForm" variant="tonal" prepend-icon="mdi-pencil" :to="editRoute">Edit</v-btn>
       <v-btn
         variant="tonal"
@@ -157,6 +167,14 @@ const certHeaders = [
         </v-card>
       </v-col>
     </v-row>
+    <ExportDialog
+      v-if="s?.type === 'CA'"
+      v-model="exporting"
+      :path="cluster ? `clusterissuers/${name}` : `issuers/${ns}/${name}`"
+      :name="name"
+      :is-ca="data?.caSecret?.certificates?.chain[0]?.isCA ?? true"
+      :has-key="data?.caSecret?.certificates?.hasPrivateKey"
+    />
     <ConfirmDeleteDialog
       v-model="deleting"
       :kind="cluster ? 'ClusterIssuer' : 'Issuer'"

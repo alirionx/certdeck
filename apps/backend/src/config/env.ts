@@ -55,6 +55,7 @@ const EnvSchema = z.object({
   BOOTSTRAP_ADMIN_SECRET: z.string().optional(),
 
   CLUSTER_RESOURCE_NAMESPACE: z.string().default('cert-manager'),
+  CERT_MANAGER_NAMESPACE: z.string().default('cert-manager'),
   WATCH_NAMESPACES: list,
   EXPIRY_WARNING_DAYS: z.coerce.number().int().positive().default(30),
   CERT_MANAGER_CHECK_INTERVAL: duration('30s'),
@@ -81,6 +82,8 @@ export interface Config {
   bootstrapAdminSecret: string;
   sessionKeySecret: string;
   clusterResourceNamespace: string;
+  /** Namespace of the cert-manager Deployment (version detection, FR-CM-1). */
+  certManagerNamespace: string;
   /** Empty means all namespaces (FR-RBAC-1). */
   watchNamespaces: string[];
   expiryWarningDays: number;
@@ -140,6 +143,7 @@ export function loadConfig(
     bootstrapAdminSecret: e.BOOTSTRAP_ADMIN_SECRET ?? `${e.RELEASE_NAME}-bootstrap-admin`,
     sessionKeySecret: `${e.RELEASE_NAME}-session-key`,
     clusterResourceNamespace: e.CLUSTER_RESOURCE_NAMESPACE,
+    certManagerNamespace: e.CERT_MANAGER_NAMESPACE,
     watchNamespaces,
     expiryWarningDays: e.EXPIRY_WARNING_DAYS,
     certManagerCheckIntervalMs: e.CERT_MANAGER_CHECK_INTERVAL,

@@ -82,7 +82,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/cas',
     name: 'cas',
-    component: placeholder,
+    component: () => import('../views/CasView.vue'),
     meta: {
       title: 'CAs',
       icon: 'mdi-shield-key-outline',
@@ -93,7 +93,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/imported',
     name: 'imported',
-    component: placeholder,
+    component: () => import('../views/ImportedView.vue'),
     meta: {
       title: 'Imported Certificates',
       icon: 'mdi-file-import-outline',
@@ -185,20 +185,29 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/cas/new',
     name: 'ca-new',
-    component: placeholder,
+    component: () => import('../views/CaWizardView.vue'),
     meta: { requiresCertManager: true, navParent: 'cas' },
   },
   {
     path: '/import/ca',
     name: 'import-ca',
-    component: placeholder,
+    component: () => import('../views/ImportView.vue'),
+    props: { kind: 'ca' },
     meta: { requiresCertManager: true, navParent: 'imported' },
   },
   {
     path: '/import/certificate',
     name: 'import-certificate',
-    component: placeholder,
+    component: () => import('../views/ImportView.vue'),
+    props: { kind: 'certificate' },
     meta: { requiresCertManager: true, navParent: 'imported' },
+  },
+  {
+    path: '/cas/:scope/:name',
+    name: 'ca',
+    component: () => import('../views/CaDetailView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'cas' },
   },
   // Detail views (FR-GEN-2); not listed in the navigation.
   {
@@ -246,7 +255,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/imported/:ns/:name',
     name: 'imported-detail',
-    component: placeholder,
+    component: () => import('../views/ImportedDetailView.vue'),
     props: true,
     meta: { requiresCertManager: true, navParent: 'imported' },
   },

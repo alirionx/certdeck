@@ -20,6 +20,7 @@ export const ANNOTATIONS = {
   notAfter: 'certdeck.io/not-after',
   sha256: 'certdeck.io/sha256-fingerprint',
   isCA: 'certdeck.io/is-ca',
+  hasKey: 'certdeck.io/has-key',
 } as const;
 
 /** Name of the shared bootstrap ClusterIssuer of the CA wizard (FR-CA-2). */

@@ -231,3 +231,139 @@ export const SecretMetaSchema = z.object({
 });
 
 export const OkSchema = z.object({ ok: z.literal(true) });
+
+// --- CAs (M3, §5) ----------------------------------------------------------------------------
+
+/** POST /cas: the (possibly edited) YAML of the review step (FR-CA-1 step 4). */
+export const CreateCaBodySchema = z.object({
+  name: z.string().min(1).max(253),
+  yaml: z
+    .string()
+    .min(1)
+    .max(256 * 1024),
+  dryRun: z.boolean().default(false),
+});
+export type CreateCaBody = z.infer<typeof CreateCaBodySchema>;
+
+export const CreateCaResultSchema = z.object({
+  dryRun: z.boolean(),
+  created: z.array(
+    z.object({ kind: z.string(), name: z.string(), namespace: z.string().optional() }),
+  ),
+  /** Objects that already existed and were reused (the shared bootstrap ClusterIssuer). */
+  reused: z.array(z.object({ kind: z.string(), name: z.string() })),
+});
+export type CreateCaResult = z.infer<typeof CreateCaResultSchema>;
+
+/** One CA group (FR-CA-4), identified by the `certdeck.io/ca` label. */
+export const CaSummarySchema = z.object({
+  name: z.string(),
+  /** `cluster` or the namespace of the Issuer. */
+  scope: z.string(),
+  issuer: IssuerSummarySchema.optional(),
+  certificate: CertificateSummarySchema.optional(),
+  /** root, intermediate, or imported (an issuer over an imported secret). */
+  type: z.enum(['root', 'intermediate', 'imported', 'unknown']),
+  parent: z.object({ kind: z.string(), name: z.string() }).optional(),
+});
+export type CaSummary = z.infer<typeof CaSummarySchema>;
+export const CaListSchema = listResponse(CaSummarySchema);
+
+export const CaDetailSchema = z.object({
+  summary: CaSummarySchema,
+  bootstrapIssuer: IssuerSummarySchema.optional(),
+  caSecret: SecretCertificatesSchema.optional(),
+  issuedCertificates: z.array(CertificateSummarySchema),
+});
+export type CaDetail = z.infer<typeof CaDetailSchema>;
+export const CaParamsSchema = z.object({
+  scope: z.string().min(1).max(63),
+  name: z.string().min(1).max(253),
+});
+
+// --- Import (§6.2) ---------------------------------------------------------------------------
+
+export const ImportWarningSchema = z.object({
+  code: z.enum(['NOT_A_CA', 'EXPIRED', 'NOT_YET_VALID', 'CHAIN_ORDER', 'SECRET_EXISTS']),
+  message: z.string(),
+});
+export type ImportWarning = z.infer<typeof ImportWarningSchema>;
+
+/** Multipart fields of /import/ca and /import/certificate (files arrive as text fields). */
+export const ImportFieldsSchema = z.object({
+  namespace: z.string().min(1).max(63),
+  name: z.string().min(1).max(253),
+  certificate: z
+    .string()
+    .min(1, 'A certificate is required')
+    .max(512 * 1024),
+  privateKey: z
+    .string()
+    .max(64 * 1024)
+    .default(''),
+  chain: z
+    .string()
+    .max(512 * 1024)
+    .default(''),
+  passphrase: z.string().max(1024).default(''),
+  /** Only analyse, do not write (validation step of the UI). */
+  dryRun: z.enum(['true', 'false']).default('false'),
+  /** Warnings the user explicitly accepted (FR-IMP-1: not a CA, expired; FR-IMP-5: overwrite). */
+  confirm: z.string().default(''),
+  /** CA import: also create a CA issuer (FR-IMP-1). */
+  issuerKind: z.enum(['', 'Issuer', 'ClusterIssuer']).default(''),
+  issuerName: z.string().max(253).default(''),
+});
+export type ImportFields = z.input<typeof ImportFieldsSchema>;
+
+export const ImportResultSchema = z.object({
+  dryRun: z.boolean(),
+  certificate: CertificateInfoSchema,
+  chain: z.array(CertificateInfoSchema),
+  hasPrivateKey: z.boolean(),
+  keyMatches: z.boolean().optional(),
+  warnings: z.array(ImportWarningSchema),
+  /** Warnings that still need confirmation; non-empty means nothing was written. */
+  unconfirmed: z.array(ImportWarningSchema.shape.code),
+  secret: z.object({
+    name: z.string(),
+    namespace: z.string(),
+    type: z.string(),
+    written: z.boolean(),
+  }),
+  issuer: z.object({ kind: z.string(), name: z.string(), written: z.boolean() }).optional(),
+});
+export type ImportResult = z.infer<typeof ImportResultSchema>;
+
+export const ImportedSummarySchema = z.object({
+  name: z.string(),
+  namespace: z.string(),
+  subject: z.string().optional(),
+  notAfter: z.string().optional(),
+  isCA: z.boolean(),
+  hasKey: z.boolean(),
+  sha256: z.string().optional(),
+  creationTimestamp: z.string().optional(),
+});
+export type ImportedSummary = z.infer<typeof ImportedSummarySchema>;
+export const ImportedListSchema = listResponse(ImportedSummarySchema);
+export const ImportedDetailSchema = z.object({
+  summary: ImportedSummarySchema,
+  secret: SecretCertificatesSchema,
+  /** Issuers that use this secret. */
+  issuers: z.array(IssuerSummarySchema),
+});
+export type ImportedDetail = z.infer<typeof ImportedDetailSchema>;
+
+// --- Export (§6.3) ---------------------------------------------------------------------------
+
+export const ExportFormatSchema = z.enum(['tls.crt', 'ca.crt', 'fullchain.pem', 'tls.key', 'zip']);
+export type ExportFormat = z.infer<typeof ExportFormatSchema>;
+
+/** FR-EXP-2..5: POST body; the key needs explicit consent, CA keys need the typed name. */
+export const ExportBodySchema = z.object({
+  format: ExportFormatSchema,
+  includeKey: z.boolean().default(false),
+  confirmName: z.string().max(253).optional(),
+});
+export type ExportBody = z.input<typeof ExportBodySchema>;

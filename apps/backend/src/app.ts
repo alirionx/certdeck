@@ -1,5 +1,6 @@
 import Fastify, { type FastifyBaseLogger } from 'fastify';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import {
@@ -13,6 +14,9 @@ import { registerCsrfGuard } from './http/csrf.js';
 import { registerErrorHandler } from './http/errors.js';
 import { registerStatic } from './http/static.js';
 import { acmeRoutes } from './routes/acme.js';
+import { caRoutes } from './routes/cas.js';
+import { importRoutes } from './routes/import.js';
+import { importedRoutes } from './routes/imported.js';
 import { certificateRequestRoutes } from './routes/certificaterequests.js';
 import { certificateRoutes } from './routes/certificates.js';
 import { coreRoutes } from './routes/core.js';
@@ -75,6 +79,10 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}) {
     await app.register(swaggerUi, { routePrefix: '/api/docs' });
   }
 
+  // FR-IMP-5: 1 MiB per request; uploads are small PEM files.
+  await app.register(multipart, {
+    limits: { fileSize: BODY_LIMIT, fieldSize: BODY_LIMIT, files: 3, fields: 20, parts: 25 },
+  });
   registerCsrfGuard(app);
   await app.register(healthRoutes(ctx));
   await app.register(
@@ -88,6 +96,9 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}) {
       await api.register(clusterIssuerRoutes(ctx));
       await api.register(acmeRoutes(ctx));
       await api.register(yamlRoutes(ctx));
+      await api.register(caRoutes(ctx));
+      await api.register(importRoutes(ctx));
+      await api.register(importedRoutes(ctx));
     },
     { prefix: '/api/v1' },
   );

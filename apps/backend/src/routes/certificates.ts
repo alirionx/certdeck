@@ -2,6 +2,7 @@ import {
   CertificateDetailSchema,
   CertificateListSchema,
   DeleteCertificateQuerySchema,
+  ExportBodySchema,
   DryRunQuerySchema,
   KubeObjectSchema,
   OkSchema,
@@ -15,7 +16,9 @@ import {
 import type { AppContext } from '../context.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
+import { sendFile } from '../http/download.js';
 import { isNotFound } from '../k8s/errors.js';
+import { exportSecret } from '../services/export.js';
 import { renewCertificate, validateObject } from '../services/objects.js';
 import { readSecretCertificates } from '../services/secrets.js';
 
@@ -171,6 +174,20 @@ export function certificateRoutes(ctx: AppContext) {
         assertNamespaceAllowed(ctx, req.params.ns);
         await renewCertificate(ctx, req.params.ns, req.params.name);
         return { ok: true as const };
+      },
+    );
+
+    // FR-CERT-7 / FR-EXP-1: export from the certificate's secret.
+    app.post(
+      '/certificates/:ns/:name/export',
+      {
+        schema: { tags: ['certificates'], params: NamespacedParamsSchema, body: ExportBodySchema },
+      },
+      async (req, reply) => {
+        const { ns, name } = req.params;
+        assertNamespaceAllowed(ctx, ns);
+        const cert = certificateSummary(await ctx.kube.get('certificates', ns, name));
+        return sendFile(reply, await exportSecret(ctx, ns, cert.secretName, name, req.body));
       },
     );
   };

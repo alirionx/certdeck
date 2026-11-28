@@ -84,7 +84,10 @@ export class FakeKubeTransport implements KubeTransport {
     if (!selector) return true;
     return selector.split(',').every((term) => {
       const [k, v] = term.split('=');
-      return o.metadata.labels?.[k!] === v;
+      // `key` alone is an existence selector.
+      return v === undefined
+        ? o.metadata.labels?.[k!] !== undefined
+        : o.metadata.labels?.[k!] === v;
     });
   }
 

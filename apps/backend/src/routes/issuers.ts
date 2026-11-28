@@ -1,4 +1,5 @@
 import {
+  ExportBodySchema,
   DryRunQuerySchema,
   KubeObjectSchema,
   OkSchema,
@@ -16,6 +17,9 @@ import {
 import type { AppContext } from '../context.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
+import { badRequest } from '../http/errors.js';
+import { sendFile } from '../http/download.js';
+import { exportSecret } from '../services/export.js';
 import { validateObject } from '../services/objects.js';
 import { readSecretCertificates } from '../services/secrets.js';
 
@@ -77,6 +81,13 @@ async function issuerDetail(ctx: AppContext, object: KubeObject): Promise<Issuer
       });
   }
   return out;
+}
+
+/** FR-EXP-1: CA issuers export their CA secret. */
+function caSecretOf(o: KubeObject): string {
+  const s = issuerSummary(o);
+  if (s.type !== 'CA' || !s.caSecretName) throw badRequest('Only CA issuers can be exported');
+  return s.caSecretName;
 }
 
 /** Issuers (namespaced): list and detail (FR-ISS-1, FR-ISS-2). */
@@ -142,6 +153,16 @@ export function issuerRoutes(ctx: AppContext) {
         ctx.kube.replace('issuers', validateObject(ctx, 'issuers', req.body, req.params), {
           dryRun: req.query.dryRun,
         }),
+    );
+    app.post(
+      '/issuers/:ns/:name/export',
+      { schema: { tags: ['issuers'], params: NamespacedParamsSchema, body: ExportBodySchema } },
+      async (req, reply) => {
+        const { ns, name } = req.params;
+        assertNamespaceAllowed(ctx, ns);
+        const secret = caSecretOf(await ctx.kube.get('issuers', ns, name));
+        return sendFile(reply, await exportSecret(ctx, ns, secret, name, req.body));
+      },
     );
     app.delete(
       '/issuers/:ns/:name',
@@ -214,6 +235,15 @@ export function clusterIssuerRoutes(ctx: AppContext) {
             dryRun: req.query.dryRun,
           },
         ),
+    );
+    app.post(
+      '/clusterissuers/:name/export',
+      { schema: { tags: ['clusterissuers'], params: ClusterParamsSchema, body: ExportBodySchema } },
+      async (req, reply) => {
+        const secret = caSecretOf(await ctx.kube.get('clusterissuers', undefined, req.params.name));
+        const ns = ctx.config.clusterResourceNamespace;
+        return sendFile(reply, await exportSecret(ctx, ns, secret, req.params.name, req.body));
+      },
     );
     app.delete(
       '/clusterissuers/:name',

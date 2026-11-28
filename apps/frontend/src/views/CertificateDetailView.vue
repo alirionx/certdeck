@@ -5,6 +5,7 @@ import { CertificateDetailSchema } from '@certdeck/shared';
 import { apiVoid } from '../api/client.js';
 import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
 import ErrorAlert from '../components/ErrorAlert.vue';
+import ExportDialog from '../components/ExportDialog.vue';
 import ChainCard from '../components/detail/ChainCard.vue';
 import ConditionsCard from '../components/detail/ConditionsCard.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
@@ -24,6 +25,7 @@ const { data, error, loading, refresh } = useResourceDetail(
 const s = computed(() => data.value?.summary);
 const router = useRouter();
 const deleting = ref(false);
+const exporting = ref(false);
 const deleteSecret = ref(false);
 const renewing = ref(false);
 const actionError = ref<unknown>(null);
@@ -110,6 +112,14 @@ const rows = computed(() => [
       >
       <v-btn
         variant="tonal"
+        prepend-icon="mdi-download"
+        :disabled="!data?.secret.certificates"
+        data-testid="export"
+        @click="exporting = true"
+        >Export</v-btn
+      >
+      <v-btn
+        variant="tonal"
         prepend-icon="mdi-pencil"
         :to="{ name: 'certificate-edit', params: { ns, name } }"
         >Edit</v-btn
@@ -162,6 +172,13 @@ const rows = computed(() => [
         >
       </v-col>
     </v-row>
+    <ExportDialog
+      v-model="exporting"
+      :path="`certificates/${ns}/${name}`"
+      :name="name"
+      :is-ca="data?.secret.certificates?.chain[0]?.isCA ?? s?.isCA"
+      :has-key="data?.secret.certificates?.hasPrivateKey"
+    />
     <ConfirmDeleteDialog
       v-model="deleting"
       kind="Certificate"

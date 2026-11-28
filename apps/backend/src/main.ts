@@ -20,7 +20,7 @@ async function main(): Promise<void> {
   logger.info({ server: rest.serverUrl }, 'using Kubernetes API');
   const kube = new Kube(rest, config.watchNamespaces);
   const certManager = new CertManagerDiscovery(kube, {
-    namespace: config.clusterResourceNamespace,
+    namespace: config.certManagerNamespace,
     intervalMs: config.certManagerCheckIntervalMs,
     log: logger,
   });
