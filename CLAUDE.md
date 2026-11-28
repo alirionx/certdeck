@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **certdeck** is a web UI for cert-manager: it manages Certificates, CertificateRequests, Issuers and ClusterIssuers, creates CA issuers from self-signed CAs, and imports and exports certificates and CAs. It has lightweight user management (local users + optional OIDC) stored as CRDs.
 
-**`requirements.md` is the source of truth.** Read it before starting a milestone. Requirement IDs (e.g. `FR-CA-2`) should be referenced in commit messages, PR descriptions and test names where it helps. If you need to deviate from it, write a short ADR in `docs/adr/NNNN-title.md` and update `requirements.md` in the same change.
+**`docs/requirements.md` is the source of truth.** Read it before starting a milestone. Requirement IDs (e.g. `FR-CA-2`) should be referenced in commit messages, PR descriptions and test names where it helps. If you need to deviate from it, write a short ADR in `docs/adr/NNNN-title.md` and update `docs/requirements.md` in the same change.
 
 Design reference: **https://github.com/alirionx/capi-navigator**. Before building UI, read that repository (theme, layout components, table and detail page patterns, CLAUDE.md conventions) and mirror its look and structure. Copy patterns, not product-specific code.
 
@@ -27,7 +27,7 @@ Design reference: **https://github.com/alirionx/capi-navigator**. Before buildin
 - **Package manager:** pnpm workspaces (monorepo)
 - **Backend:** Fastify 5, `fastify-type-provider-zod`, `@fastify/swagger` (OpenAPI 3.1 from Zod), `@fastify/static`, `@fastify/secure-session`, `@fastify/helmet`, `@fastify/rate-limit`, `@fastify/multipart`, pino
 - **Kubernetes:** `@kubernetes/client-node`
-- **Crypto:** `@peculiar/x509` (parsing X.509/CSR), `node-forge` or `pkijs` (PKCS#12 import/export), `archiver` or `yazl` (ZIP), `@node-rs/argon2` (password hashing)
+- **Crypto:** `@peculiar/x509` (parsing X.509/CSR), Node `crypto` (private keys; PKCS#12 deferred, ADR-0001), `archiver` or `yazl` (ZIP), `@node-rs/argon2` (password hashing)
 - **OIDC:** `openid-client` (v6, Authorization Code + PKCE)
 - **Frontend:** Vue 3 + Vite, Vuetify 4, Pinia, Vue Router, Monaco editor (`@guolao/vue-monaco-editor` or equivalent), light/dark theme
 - **Shared:** Zod schemas and pure helpers in `packages/shared` (API types, resource builders such as the CA wizard object set)
@@ -49,11 +49,11 @@ deploy/
   crds/               Source CRD YAML (copied/generated into the chart)
 docs/
   adr/                Architecture decision records
+  requirements.md     Specification (source of truth)
   configuration.md    Env vars and Helm values
 scripts/              kind-up.sh, dev helpers
 .github/workflows/    ci.yaml, release.yaml
 Dockerfile
-requirements.md
 CLAUDE.md
 ```
 
@@ -102,7 +102,7 @@ Local mode (no auth) uses the current kubeconfig context. Use a kind cluster, ne
 ## Git and releases
 
 - Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`, `ci:`).
-- Work milestone by milestone (see `requirements.md` §14); keep PRs focused.
+- Work milestone by milestone (see `docs/requirements.md` §14); keep PRs focused.
 - Version is kept in sync in `package.json`, `deploy/helm/certdeck/Chart.yaml` (`version` and `appVersion`). The release workflow fails if they differ from the tag.
 - Pin GitHub Actions to commit SHAs; use minimal `permissions` blocks.
 

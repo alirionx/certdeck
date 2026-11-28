@@ -21,7 +21,7 @@ Guiding principles:
 - Management of `Certificate`, `CertificateRequest`, `Issuer`, `ClusterIssuer` (cert-manager.io/v1)
 - Read-only view of ACME `Order` and `Challenge` (acme.cert-manager.io/v1) for troubleshooting
 - CA wizard (self-signed root CA, intermediate CA) → CA Issuer / ClusterIssuer
-- Import and export of CAs and certificates (PEM, PKCS#12, ZIP bundle)
+- Import and export of CAs and certificates (PEM, ZIP bundle; PKCS#12 deferred, ADR-0001)
 - cert-manager detection with a "disabled mode"
 - Lightweight user management (local users + optional OIDC), stored as CRDs
 - Docker image, Helm chart (Ingress + Gateway API HTTPRoute), GitHub Actions CI + release
@@ -44,6 +44,8 @@ Guiding principles:
 |---|---|---|---|
 | **In-cluster** | `KUBERNETES_SERVICE_HOST` is set and the service account token exists | ServiceAccount of the pod | **Required** (local users + optional OIDC) |
 | **Local** | Otherwise | Current kubeconfig context (`KUBECONFIG` or `~/.kube/config`) | **Disabled.** A banner shows "Local mode — authentication disabled" |
+
+The release namespace is read from `POD_NAMESPACE` (default `certdeck`). With authentication disabled, the user and OIDC endpoints return `409 AUTH_DISABLED` and the corresponding settings pages show an info card (ADR-0002).
 
 - FR-MODE-1: The mode is detected automatically at startup. The env var `AUTH_MODE=enabled|disabled|auto` (default `auto`) overrides it. `disabled` in-cluster logs a prominent warning.
 - FR-MODE-2: All Kubernetes calls use the app's own identity (ServiceAccount or kubeconfig). No impersonation of end users.
@@ -127,7 +129,7 @@ CA creation is **cert-manager-native**: the app never generates CA keys itself.
 - FR-CA-1: Wizard steps:
   1. **Scope**: namespaced (`Issuer` in namespace X) or cluster-wide (`ClusterIssuer`; CA secret in the cluster resource namespace).
   2. **Type**: Root CA (self-signed) or Intermediate CA (signed by an existing CA Issuer/ClusterIssuer).
-  3. **Subject and key**: commonName (required), organization, OU, country, locality; key algorithm (default ECDSA P-256; options RSA 2048/3072/4096, ECDSA P-384, Ed25519); duration (default root 87600h = 10 y, intermediate 43800h = 5 y); renewBefore; optional pathLen / name constraints if supported by the installed cert-manager version (otherwise hidden).
+  3. **Subject and key**: commonName (required), organization, OU, country, locality; key algorithm (default ECDSA P-256; options RSA 2048/3072/4096, ECDSA P-384, Ed25519); duration (default root 87600h = 10 y, intermediate 43800h = 5 y); renewBefore. No pathLen / name constraints fields; name constraints can be added in the Review step (ADR-0004).
   4. **Review**: shows the YAML of all objects that will be created; the user can edit before applying.
 - FR-CA-2: Resources created for a root CA:
   - A shared bootstrap `ClusterIssuer` `certdeck-selfsigned` (`selfSigned: {}`), created on first use if missing (or a namespaced `Issuer` for the namespaced scope, named `<ca-name>-selfsigned`).
@@ -146,14 +148,14 @@ Crypto handling happens in the backend. Key material is held in memory only for 
 | Format | Import | Export |
 |---|---|---|
 | PEM (certificate, chain, private key; PKCS#1/PKCS#8/SEC1 keys) | ✓ (file upload or paste) | ✓ (individual files: `tls.crt`, `tls.key`, `ca.crt`, `fullchain.pem`) |
-| PKCS#12 / `.pfx` / `.p12` (with password) | ✓ | ✓ (password required; AES-256-CBC + PBKDF2-SHA256 by default, optional "legacy" 3DES/SHA-1 for old clients) |
+| PKCS#12 / `.pfx` / `.p12` | deferred (ADR-0001) | deferred (ADR-0001) |
 | ZIP bundle | — | ✓ (`tls.crt`, `tls.key`, `ca.crt`, `fullchain.pem`, `README.txt`) |
 
 Encrypted PEM private keys are accepted on import when a passphrase is provided.
 
 ### 6.2 Import
 
-- FR-IMP-1: **Import CA**: upload certificate + key (PEM or PKCS#12) and optional chain. Validation:
+- FR-IMP-1: **Import CA**: upload certificate + key (PEM) and optional chain. Validation:
   - certificate parses, `basicConstraints.cA = true` (warning, not an error, if missing; the user must confirm),
   - private key matches the certificate public key,
   - chain order is valid (warning if not),
@@ -172,8 +174,8 @@ Encrypted PEM private keys are accepted on import when a passphrase is provided.
   - Private keys are **never displayed** in the UI.
   - A confirmation dialog explains the risk.
   - For CA keys (isCA = true), there is an extra warning and the user must type the CA name to confirm.
-- FR-EXP-4: PKCS#12 export requires a password (min. 8 characters, entered twice); an optional friendly name (default: resource name).
-- FR-EXP-5: Export is a `POST` request (the password is in the body, never in the URL) that returns the file as a download with a sensible filename (`<namespace>_<name>.<ext>`).
+- FR-EXP-4: *(deferred, ADR-0001)* PKCS#12 export requires a password (min. 8 characters, entered twice); an optional friendly name (default: resource name).
+- FR-EXP-5: Export is a `POST` request (options and any password are in the body, never in the URL) that returns the file as a download with a sensible filename (`<namespace>_<name>.<ext>`).
 
 ## 7. User management and authentication (in-cluster mode)
 
@@ -243,7 +245,7 @@ spec:
 - FR-AUTH-21: If OIDC is enabled, the login page shows an "Sign in with <displayName>" button in addition to the local form. Helm value `auth.local.enabled` (default `true`) can hide the local form (local login API is then disabled too).
 - FR-AUTH-22: On successful login, the user is matched by `issuer + sub`. If not found and `autoProvision` is true, a User CR with `source: oidc` is created. If `autoProvision` is false, unknown users are rejected with a clear message.
 - FR-AUTH-23: `allowedGroups` / `allowedEmailDomains`, if set, restrict who may log in.
-- FR-AUTH-24: OIDC settings can be edited in the UI (Settings → Authentication), including a "Test discovery" button. Helm values can preconfigure the OIDCProvider CR (created only if it does not exist yet; the UI is the source of truth afterwards).
+- FR-AUTH-24: OIDC settings can be edited in the UI (Settings → Authentication), including a "Test discovery" button. Helm values can preconfigure the OIDCProvider CR (created by the app on startup only if it does not exist yet; the UI is the source of truth afterwards, ADR-0003).
 
 ### 7.4 Sessions
 
@@ -435,8 +437,8 @@ Release namespace — Role: `certdeck.io` users, oidcproviders (all verbs + stat
 ## 15. Acceptance criteria (v1)
 
 - On a fresh kind cluster **without** cert-manager, the app installs via Helm, the login works, and disabled mode with install instructions is shown. After installing cert-manager, the app switches to normal mode within 30 s without a restart.
-- A user can create a root CA via the wizard, issue a certificate from it via the form, see the parsed certificate, renew it, and export it as PEM, ZIP and PKCS#12 (the PKCS#12 opens with `openssl pkcs12 -info`).
-- A user can import an external CA (PKCS#12) and create a ClusterIssuer from it in one flow.
+- A user can create a root CA via the wizard, issue a certificate from it via the form, see the parsed certificate, renew it, and export it as PEM and ZIP (PKCS#12 deferred, ADR-0001).
+- A user can import an external CA (PEM, ADR-0001) and create a ClusterIssuer from it in one flow.
 - A user can create a Let's Encrypt staging ACME ClusterIssuer with an HTTP-01 Ingress solver via the form.
 - With OIDC configured (e.g. Dex or Keycloak), a new user can log in and is auto-provisioned as a User CR.
 - `helm template` with `ingress.enabled=true` and with `httpRoute.enabled=true` produces valid manifests.
