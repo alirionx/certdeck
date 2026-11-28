@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { CertificateListSchema, type CertificateSummary } from '@certdeck/shared';
+import { ref } from 'vue';
 import ErrorAlert from '../components/ErrorAlert.vue';
+import YamlCreateDialog from '../components/YamlCreateDialog.vue';
+import { certificateTemplate } from '../composables/templates.js';
+import { useNamespacesStore } from '../stores/namespaces.js';
 import ExpiryChip from '../components/ExpiryChip.vue';
 import ListToolbar from '../components/ListToolbar.vue';
 import PageHeader from '../components/PageHeader.vue';
@@ -13,6 +17,8 @@ import { rowFilter, useResourceList } from '../composables/resource-list.js';
 const list = useResourceList<CertificateSummary>('certificates', CertificateListSchema);
 const { filtered, error, loading, search, status, refresh } = list;
 const now = useNow();
+const yamlOpen = ref(false);
+const namespaces = useNamespacesStore();
 
 const headers = [
   { title: 'Name', key: 'name', minWidth: 180 },
@@ -111,6 +117,12 @@ const headers = [
         </template>
       </v-data-table>
     </v-card>
+    <YamlCreateDialog
+      v-model="yamlOpen"
+      :template="certificateTemplate(namespaces.selected[0] ?? 'default')"
+      title="New certificate from YAML"
+      @created="refresh"
+    />
   </v-container>
 </template>
 

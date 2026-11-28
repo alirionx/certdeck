@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { IssuerListSchema, type IssuerSummary } from '@certdeck/shared';
 import ErrorAlert from '../components/ErrorAlert.vue';
+import YamlCreateDialog from '../components/YamlCreateDialog.vue';
+import { issuerYamlTemplate } from '../composables/templates.js';
+import { useNamespacesStore } from '../stores/namespaces.js';
 import ListToolbar from '../components/ListToolbar.vue';
 import PageHeader from '../components/PageHeader.vue';
 import StatusChip from '../components/StatusChip.vue';
@@ -17,6 +20,8 @@ const { filtered, error, loading, search, status, refresh } = useResourceList<Is
   { namespaced: !props.cluster },
 );
 const now = useNow();
+const yamlOpen = ref(false);
+const namespaces = useNamespacesStore();
 const kind = computed(() => (props.cluster ? 'ClusterIssuer' : 'Issuer'));
 
 const headers = computed(() => [
@@ -95,6 +100,12 @@ const headers = computed(() => [
         </template>
       </v-data-table>
     </v-card>
+    <YamlCreateDialog
+      v-model="yamlOpen"
+      :template="issuerYamlTemplate(!!cluster, namespaces.selected[0] ?? 'default')"
+      :title="`New ${kind} from YAML`"
+      @created="refresh"
+    />
   </v-container>
 </template>
 

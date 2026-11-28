@@ -1,6 +1,10 @@
 import {
   CertificateDetailSchema,
   CertificateListSchema,
+  DeleteCertificateQuerySchema,
+  DryRunQuerySchema,
+  KubeObjectSchema,
+  OkSchema,
   ListQuerySchema,
   NamespacedParamsSchema,
   certificateRequestSummary,
@@ -11,9 +15,11 @@ import {
 import type { AppContext } from '../context.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
+import { isNotFound } from '../k8s/errors.js';
+import { renewCertificate, validateObject } from '../services/objects.js';
 import { readSecretCertificates } from '../services/secrets.js';
 
-/** Certificates: list (FR-CERT-1) and detail (FR-CERT-2). Writes follow in M2. */
+/** Certificates: list (FR-CERT-1), detail (FR-CERT-2), create/edit (FR-CERT-3/4), renew, delete. */
 export function certificateRoutes(ctx: AppContext) {
   return async (app: App) => {
     app.addHook('preHandler', requireCertManager(ctx));
@@ -89,6 +95,82 @@ export function certificateRoutes(ctx: AppContext) {
             .sort((a, b) => b.name.localeCompare(a.name)),
         ];
         return { object, summary, secret, related };
+      },
+    );
+
+    app.post(
+      '/certificates',
+      {
+        schema: {
+          tags: ['certificates'],
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 201: KubeObjectSchema },
+        },
+      },
+      async (req, reply) => {
+        const obj = validateObject(ctx, 'certificates', req.body);
+        const created = await ctx.kube.create('certificates', obj, { dryRun: req.query.dryRun });
+        return reply.status(201).send(created);
+      },
+    );
+
+    app.put(
+      '/certificates/:ns/:name',
+      {
+        schema: {
+          tags: ['certificates'],
+          params: NamespacedParamsSchema,
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 200: KubeObjectSchema },
+        },
+      },
+      async (req) => {
+        const obj = validateObject(ctx, 'certificates', req.body, req.params);
+        return ctx.kube.replace('certificates', obj, { dryRun: req.query.dryRun });
+      },
+    );
+
+    app.delete(
+      '/certificates/:ns/:name',
+      {
+        schema: {
+          tags: ['certificates'],
+          params: NamespacedParamsSchema,
+          querystring: DeleteCertificateQuerySchema,
+          response: { 200: OkSchema },
+        },
+      },
+      async (req) => {
+        const { ns, name } = req.params;
+        assertNamespaceAllowed(ctx, ns);
+        const cert = await ctx.kube.get('certificates', ns, name);
+        await ctx.kube.delete('certificates', ns, name);
+        // FR-CERT-6: optionally also delete the generated secret (default off).
+        const secretName = certificateSummary(cert).secretName;
+        if (req.query.deleteSecret && secretName) {
+          await ctx.kube.deleteSecret(ns, secretName).catch((err: unknown) => {
+            if (!isNotFound(err)) throw err;
+          });
+        }
+        return { ok: true as const };
+      },
+    );
+
+    app.post(
+      '/certificates/:ns/:name/renew',
+      {
+        schema: {
+          tags: ['certificates'],
+          params: NamespacedParamsSchema,
+          response: { 200: OkSchema },
+        },
+      },
+      async (req) => {
+        assertNamespaceAllowed(ctx, req.params.ns);
+        await renewCertificate(ctx, req.params.ns, req.params.name);
+        return { ok: true as const };
       },
     );
   };

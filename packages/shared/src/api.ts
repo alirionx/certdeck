@@ -159,3 +159,75 @@ export const SecretListSchema = listResponse(
     creationTimestamp: z.string().optional(),
   }),
 );
+
+// --- Writes (M2) ----------------------------------------------------------------------------
+
+/** `?dryRun=true` on create/update endpoints (FR-GEN-3: server-side validation). */
+export const DryRunQuerySchema = z.object({
+  dryRun: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+export const DeleteCertificateQuerySchema = z.object({
+  deleteSecret: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+/** "Create from YAML" and "Edit YAML" (FR-GEN-3, FR-GEN-4). */
+export const YamlApplyBodySchema = z.object({
+  yaml: z
+    .string()
+    .min(1)
+    .max(1024 * 1024),
+  dryRun: z.boolean().default(false),
+  /** create: fail if it exists; replace: update an existing object (needs resourceVersion). */
+  mode: z.enum(['create', 'replace']).default('create'),
+});
+export type YamlApplyBody = z.input<typeof YamlApplyBodySchema>;
+
+export const YamlApplyResultSchema = z.object({
+  dryRun: z.boolean(),
+  results: z.array(
+    z.object({
+      kind: z.string(),
+      name: z.string(),
+      namespace: z.string().optional(),
+      action: z.enum(['created', 'replaced']),
+    }),
+  ),
+});
+export type YamlApplyResult = z.infer<typeof YamlApplyResultSchema>;
+
+/** Approve / deny a CertificateRequest (FR-CR-3); reason and message are mandatory. */
+export const ApprovalBodySchema = z.object({
+  reason: z
+    .string()
+    .min(1, 'Reason is required')
+    .max(128)
+    .regex(/^[A-Za-z][A-Za-z0-9.-]*$/, 'Use a short CamelCase reason, e.g. ApprovedByAdmin'),
+  message: z.string().min(1, 'Message is required').max(1024),
+});
+export type ApprovalBody = z.infer<typeof ApprovalBodySchema>;
+
+/** Inline "create secret" for solver credentials (FR-ISS-3). Data is write-only. */
+export const CreateSecretBodySchema = z.object({
+  namespace: z.string().min(1).max(63),
+  name: z.string().min(1).max(253),
+  data: z
+    .record(z.string().regex(/^[-._a-zA-Z0-9]+$/, 'Invalid key'), z.string().max(64 * 1024))
+    .refine((d) => Object.keys(d).length > 0, 'At least one key is required'),
+});
+export type CreateSecretBody = z.infer<typeof CreateSecretBodySchema>;
+
+export const SecretMetaSchema = z.object({
+  name: z.string(),
+  namespace: z.string(),
+  type: z.string().optional(),
+  keys: z.array(z.string()),
+});
+
+export const OkSchema = z.object({ ok: z.literal(true) });

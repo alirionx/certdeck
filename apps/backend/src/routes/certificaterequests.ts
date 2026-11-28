@@ -1,4 +1,6 @@
 import {
+  ApprovalBodySchema,
+  OkSchema,
   CertificateRequestDetailSchema,
   CertificateRequestListSchema,
   ListQuerySchema,
@@ -13,6 +15,7 @@ import { fromBase64 } from '../crypto/pem.js';
 import { parseCertificates, parseCsr } from '../crypto/x509.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
+import { decideRequest } from '../services/objects.js';
 
 /** CertificateRequests: list (FR-CR-1) and detail with decoded CSR (FR-CR-2). */
 export function certificateRequestRoutes(ctx: AppContext) {
@@ -89,5 +92,50 @@ export function certificateRequestRoutes(ctx: AppContext) {
         return out;
       },
     );
+
+    app.delete(
+      '/certificaterequests/:ns/:name',
+      {
+        schema: {
+          tags: ['certificaterequests'],
+          params: NamespacedParamsSchema,
+          response: { 200: OkSchema },
+        },
+      },
+      async (req) => {
+        assertNamespaceAllowed(ctx, req.params.ns);
+        await ctx.kube.delete('certificaterequests', req.params.ns, req.params.name);
+        return { ok: true as const };
+      },
+    );
+
+    for (const [action, decision] of [
+      ['approve', 'Approved'],
+      ['deny', 'Denied'],
+    ] as const) {
+      app.post(
+        `/certificaterequests/:ns/:name/${action}`,
+        {
+          schema: {
+            tags: ['certificaterequests'],
+            params: NamespacedParamsSchema,
+            body: ApprovalBodySchema,
+            response: { 200: OkSchema },
+          },
+        },
+        async (req) => {
+          assertNamespaceAllowed(ctx, req.params.ns);
+          await decideRequest(
+            ctx,
+            req.params.ns,
+            req.params.name,
+            decision,
+            req.body.reason,
+            req.body.message,
+          );
+          return { ok: true as const };
+        },
+      );
+    }
   };
 }

@@ -141,6 +141,65 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../views/AboutView.vue'),
     meta: { title: 'About / System', icon: 'mdi-information-outline', navGroup: 'settings' },
   },
+  // Forms (M2) and wizards (M3); not listed in the navigation.
+  {
+    path: '/certificates/new',
+    name: 'certificate-new',
+    component: () => import('../views/CertificateFormView.vue'),
+    meta: { requiresCertManager: true, navParent: 'certificates' },
+  },
+  {
+    path: '/certificates/:ns/:name/edit',
+    name: 'certificate-edit',
+    component: () => import('../views/CertificateFormView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'certificates' },
+  },
+  {
+    path: '/issuers/new',
+    name: 'issuer-new',
+    component: () => import('../views/IssuerFormView.vue'),
+    meta: { requiresCertManager: true, navParent: 'issuers' },
+  },
+  {
+    path: '/issuers/:ns/:name/edit',
+    name: 'issuer-edit',
+    component: () => import('../views/IssuerFormView.vue'),
+    props: true,
+    meta: { requiresCertManager: true, navParent: 'issuers' },
+  },
+  {
+    path: '/clusterissuers/new',
+    name: 'clusterissuer-new',
+    component: () => import('../views/IssuerFormView.vue'),
+    props: { cluster: true },
+    meta: { requiresCertManager: true, navParent: 'clusterissuers' },
+  },
+  {
+    path: '/clusterissuers/:name/edit',
+    name: 'clusterissuer-edit',
+    component: () => import('../views/IssuerFormView.vue'),
+    props: (r) => ({ cluster: true, name: r.params.name }),
+    meta: { requiresCertManager: true, navParent: 'clusterissuers' },
+  },
+  {
+    path: '/cas/new',
+    name: 'ca-new',
+    component: placeholder,
+    meta: { requiresCertManager: true, navParent: 'cas' },
+  },
+  {
+    path: '/import/ca',
+    name: 'import-ca',
+    component: placeholder,
+    meta: { requiresCertManager: true, navParent: 'imported' },
+  },
+  {
+    path: '/import/certificate',
+    name: 'import-certificate',
+    component: placeholder,
+    meta: { requiresCertManager: true, navParent: 'imported' },
+  },
   // Detail views (FR-GEN-2); not listed in the navigation.
   {
     path: '/certificates/:ns/:name',

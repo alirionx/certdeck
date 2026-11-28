@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  CreateSecretBodySchema,
+  NamespaceSchema,
+  K8sNameSchema,
+  SecretMetaSchema,
   EventsQuerySchema,
   KubeEventSchema,
   NamespaceListSchema,
@@ -60,6 +64,37 @@ export function coreRoutes(ctx: AppContext) {
             }))
             .sort((a, b) => a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name)),
         };
+      },
+    );
+
+    // FR-ISS-3: inline "create secret" for DNS-01 credentials. The values are write-only: the
+    // response carries names and keys only (FR-API-1). Existing secrets are never overwritten.
+    app.post(
+      '/secrets',
+      {
+        schema: {
+          tags: ['core'],
+          body: CreateSecretBodySchema,
+          response: { 201: SecretMetaSchema },
+        },
+      },
+      async (req, reply) => {
+        const namespace = NamespaceSchema.parse(req.body.namespace);
+        const name = K8sNameSchema.parse(req.body.name);
+        assertNamespaceAllowed(ctx, namespace);
+        await ctx.kube.createSecret({
+          metadata: { name, namespace, labels: { 'app.kubernetes.io/managed-by': 'certdeck' } },
+          type: 'Opaque',
+          data: Object.fromEntries(
+            Object.entries(req.body.data).map(([k, v]) => [
+              k,
+              Buffer.from(v, 'utf8').toString('base64'),
+            ]),
+          ),
+        });
+        return reply
+          .status(201)
+          .send({ name, namespace, type: 'Opaque', keys: Object.keys(req.body.data) });
       },
     );
   };

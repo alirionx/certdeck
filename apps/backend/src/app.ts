@@ -20,6 +20,7 @@ import { dashboardRoutes } from './routes/dashboard.js';
 import { healthRoutes } from './routes/health.js';
 import { clusterIssuerRoutes, issuerRoutes } from './routes/issuers.js';
 import { systemRoutes } from './routes/system.js';
+import { yamlRoutes } from './routes/yaml.js';
 
 /** Upload limit per request (FR-IMP-5). */
 export const BODY_LIMIT = 1024 * 1024;
@@ -86,6 +87,7 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}) {
       await api.register(issuerRoutes(ctx));
       await api.register(clusterIssuerRoutes(ctx));
       await api.register(acmeRoutes(ctx));
+      await api.register(yamlRoutes(ctx));
     },
     { prefix: '/api/v1' },
   );

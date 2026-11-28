@@ -1,4 +1,7 @@
 import {
+  DryRunQuerySchema,
+  KubeObjectSchema,
+  OkSchema,
   ClusterParamsSchema,
   IssuerDetailSchema,
   IssuerListSchema,
@@ -13,6 +16,7 @@ import {
 import type { AppContext } from '../context.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
+import { validateObject } from '../services/objects.js';
 import { readSecretCertificates } from '../services/secrets.js';
 
 const obj = (v: unknown): Record<string, unknown> =>
@@ -106,6 +110,50 @@ export function issuerRoutes(ctx: AppContext) {
         return issuerDetail(ctx, await ctx.kube.get('issuers', req.params.ns, req.params.name));
       },
     );
+    app.post(
+      '/issuers',
+      {
+        schema: {
+          tags: ['issuers'],
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 201: KubeObjectSchema },
+        },
+      },
+      async (req, reply) => {
+        const obj = validateObject(ctx, 'issuers', req.body);
+        return reply
+          .status(201)
+          .send(await ctx.kube.create('issuers', obj, { dryRun: req.query.dryRun }));
+      },
+    );
+    app.put(
+      '/issuers/:ns/:name',
+      {
+        schema: {
+          tags: ['issuers'],
+          params: NamespacedParamsSchema,
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 200: KubeObjectSchema },
+        },
+      },
+      async (req) =>
+        ctx.kube.replace('issuers', validateObject(ctx, 'issuers', req.body, req.params), {
+          dryRun: req.query.dryRun,
+        }),
+    );
+    app.delete(
+      '/issuers/:ns/:name',
+      {
+        schema: { tags: ['issuers'], params: NamespacedParamsSchema, response: { 200: OkSchema } },
+      },
+      async (req) => {
+        assertNamespaceAllowed(ctx, req.params.ns);
+        await ctx.kube.delete('issuers', req.params.ns, req.params.name);
+        return { ok: true as const };
+      },
+    );
   };
 }
 
@@ -129,6 +177,57 @@ export function clusterIssuerRoutes(ctx: AppContext) {
       },
       async (req) =>
         issuerDetail(ctx, await ctx.kube.get('clusterissuers', undefined, req.params.name)),
+    );
+    app.post(
+      '/clusterissuers',
+      {
+        schema: {
+          tags: ['clusterissuers'],
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 201: KubeObjectSchema },
+        },
+      },
+      async (req, reply) => {
+        const obj = validateObject(ctx, 'clusterissuers', req.body);
+        return reply
+          .status(201)
+          .send(await ctx.kube.create('clusterissuers', obj, { dryRun: req.query.dryRun }));
+      },
+    );
+    app.put(
+      '/clusterissuers/:name',
+      {
+        schema: {
+          tags: ['clusterissuers'],
+          params: ClusterParamsSchema,
+          querystring: DryRunQuerySchema,
+          body: KubeObjectSchema,
+          response: { 200: KubeObjectSchema },
+        },
+      },
+      async (req) =>
+        ctx.kube.replace(
+          'clusterissuers',
+          validateObject(ctx, 'clusterissuers', req.body, req.params),
+          {
+            dryRun: req.query.dryRun,
+          },
+        ),
+    );
+    app.delete(
+      '/clusterissuers/:name',
+      {
+        schema: {
+          tags: ['clusterissuers'],
+          params: ClusterParamsSchema,
+          response: { 200: OkSchema },
+        },
+      },
+      async (req) => {
+        await ctx.kube.delete('clusterissuers', undefined, req.params.name);
+        return { ok: true as const };
+      },
     );
   };
 }

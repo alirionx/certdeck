@@ -1,4 +1,5 @@
 import {
+  OkSchema,
   ChallengeDetailSchema,
   ChallengeListSchema,
   ListQuerySchema,
@@ -13,7 +14,7 @@ import type { AppContext } from '../context.js';
 import { assertNamespaceAllowed, requireCertManager } from '../http/guards.js';
 import type { App } from '../http/types.js';
 
-/** ACME Orders and Challenges, read-only (FR-ACME-1). Delete follows in M2 (FR-ACME-2). */
+/** ACME Orders and Challenges: read-only (FR-ACME-1) plus delete to force a retry (FR-ACME-2). */
 export function acmeRoutes(ctx: AppContext) {
   return async (app: App) => {
     app.addHook('preHandler', requireCertManager(ctx));
@@ -88,5 +89,17 @@ export function acmeRoutes(ctx: AppContext) {
         return { object, summary, related };
       },
     );
+
+    for (const type of ['orders', 'challenges'] as const) {
+      app.delete(
+        `/acme/${type}/:ns/:name`,
+        { schema: { tags: ['acme'], params: NamespacedParamsSchema, response: { 200: OkSchema } } },
+        async (req) => {
+          assertNamespaceAllowed(ctx, req.params.ns);
+          await ctx.kube.delete(type, req.params.ns, req.params.name);
+          return { ok: true as const };
+        },
+      );
+    }
   };
 }

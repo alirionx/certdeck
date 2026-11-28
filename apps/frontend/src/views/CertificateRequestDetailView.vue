@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { CertificateRequestDetailSchema } from '@certdeck/shared';
+import { apiVoid } from '../api/client.js';
+import ApprovalDialog from '../components/ApprovalDialog.vue';
+import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
 import ChainCard from '../components/detail/ChainCard.vue';
 import ConditionsCard from '../components/detail/ConditionsCard.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
@@ -17,6 +21,16 @@ const { data, error, loading, refresh } = useResourceDetail(
   CertificateRequestDetailSchema,
 );
 const s = computed(() => data.value?.summary);
+const router = useRouter();
+const deleting = ref(false);
+const deciding = ref<'approve' | 'deny' | null>(null);
+const decisionOpen = computed({
+  get: () => deciding.value !== null,
+  set: (v: boolean) => {
+    if (!v) deciding.value = null;
+  },
+});
+const remove = () => apiVoid('DELETE', `certificaterequests/${props.ns}/${props.name}`);
 const csrRows = computed(() => {
   const c = data.value?.csr;
   if (!c) return [];
@@ -59,8 +73,31 @@ const requestRows = computed(() => [
     :ready-message="s?.readyMessage"
     :error="error"
     :loading="loading"
+    editable
     @refresh="refresh"
   >
+    <template #actions>
+      <template v-if="s?.approval === 'Pending'">
+        <v-btn
+          variant="tonal"
+          color="success"
+          prepend-icon="mdi-check"
+          data-testid="approve"
+          @click="deciding = 'approve'"
+          >Approve</v-btn
+        >
+        <v-btn variant="tonal" color="error" prepend-icon="mdi-close" @click="deciding = 'deny'"
+          >Deny</v-btn
+        >
+      </template>
+      <v-btn
+        variant="tonal"
+        color="error"
+        prepend-icon="mdi-delete-outline"
+        @click="deleting = true"
+        >Delete</v-btn
+      >
+    </template>
     <v-row v-if="data">
       <v-col cols="12" lg="6">
         <v-card border class="mb-4">
@@ -96,5 +133,21 @@ const requestRows = computed(() => [
         >
       </v-col>
     </v-row>
+    <ApprovalDialog
+      v-if="deciding"
+      v-model="decisionOpen"
+      :ns="ns"
+      :name="name"
+      :decision="deciding"
+      @done="refresh"
+    />
+    <ConfirmDeleteDialog
+      v-model="deleting"
+      kind="CertificateRequest"
+      :name="name"
+      :namespace="ns"
+      :action="remove"
+      @deleted="router.push({ name: 'certificaterequests' })"
+    />
   </DetailPage>
 </template>

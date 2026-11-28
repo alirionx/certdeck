@@ -22,6 +22,10 @@ const props = defineProps<{
   readyMessage?: string;
   error?: unknown;
   loading?: boolean;
+  /** Offers "Edit YAML" (FR-GEN-3). */
+  editable?: boolean;
+  /** Not ready because work is in progress (e.g. issuing): shown as info, not as an error. */
+  transient?: boolean;
 }>();
 defineEmits<{ refresh: [] }>();
 const tab = ref('overview');
@@ -58,7 +62,7 @@ void props;
     <ErrorAlert v-if="error" :error="error" class="mb-4" />
     <v-alert
       v-if="ready === 'NotReady' && readyMessage"
-      type="error"
+      :type="transient ? 'info' : 'error'"
       variant="tonal"
       density="compact"
       class="mb-4"
@@ -78,7 +82,7 @@ void props;
         </v-window-item>
         <v-window-item value="yaml">
           <slot name="yaml">
-            <YamlTab :object="object" />
+            <YamlTab :object="object" :editable="editable" @saved="$emit('refresh')" />
           </slot>
         </v-window-item>
         <v-window-item value="events">

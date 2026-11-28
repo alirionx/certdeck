@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { OrderDetailSchema } from '@certdeck/shared';
+import { apiVoid } from '../api/client.js';
+import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
 import InfoRows from '../components/detail/InfoRows.vue';
 import MetadataCard from '../components/detail/MetadataCard.vue';
@@ -16,6 +19,9 @@ const { data, error, loading, refresh } = useResourceDetail(
   OrderDetailSchema,
 );
 const s = computed(() => data.value?.summary);
+const router = useRouter();
+const deleting = ref(false);
+const remove = () => apiVoid('DELETE', `acme/orders/${props.ns}/${props.name}`);
 const rows = computed(() => [
   { label: 'State', slot: 'state' },
   { label: 'Reason', value: s.value?.reason ?? null },
@@ -36,6 +42,16 @@ const rows = computed(() => [
     :loading="loading"
     @refresh="refresh"
   >
+    <template #actions>
+      <v-btn
+        variant="tonal"
+        color="error"
+        prepend-icon="mdi-delete-outline"
+        title="Delete to force cert-manager to retry"
+        @click="deleting = true"
+        >Delete</v-btn
+      >
+    </template>
     <v-row v-if="data">
       <v-col cols="12" lg="6">
         <v-card border class="mb-4">
@@ -67,5 +83,17 @@ const rows = computed(() => [
         </v-card>
       </v-col>
     </v-row>
+    <ConfirmDeleteDialog
+      v-model="deleting"
+      kind="Order"
+      :name="name"
+      :namespace="ns"
+      :action="remove"
+      @deleted="router.push({ name: 'orders' })"
+    >
+      <p class="text-body-small text-medium-emphasis">
+        cert-manager creates a new order on its next attempt (FR-ACME-2).
+      </p>
+    </ConfirmDeleteDialog>
   </DetailPage>
 </template>

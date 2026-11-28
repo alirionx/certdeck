@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { CertificateDetailSchema } from '@certdeck/shared';
+import { apiVoid } from '../api/client.js';
+import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
+import ErrorAlert from '../components/ErrorAlert.vue';
 import ChainCard from '../components/detail/ChainCard.vue';
 import ConditionsCard from '../components/detail/ConditionsCard.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
@@ -18,6 +22,32 @@ const { data, error, loading, refresh } = useResourceDetail(
   CertificateDetailSchema,
 );
 const s = computed(() => data.value?.summary);
+const router = useRouter();
+const deleting = ref(false);
+const deleteSecret = ref(false);
+const renewing = ref(false);
+const actionError = ref<unknown>(null);
+const renewed = ref(false);
+
+/** FR-CERT-5: like `cmctl renew`. */
+async function renew(): Promise<void> {
+  renewing.value = true;
+  actionError.value = null;
+  try {
+    await apiVoid('POST', `certificates/${props.ns}/${props.name}/renew`);
+    renewed.value = true;
+    await refresh();
+  } catch (err) {
+    actionError.value = err;
+  } finally {
+    renewing.value = false;
+  }
+}
+const remove = () =>
+  apiVoid(
+    'DELETE',
+    `certificates/${props.ns}/${props.name}${deleteSecret.value ? '?deleteSecret=true' : ''}`,
+  );
 const spec = computed(() => (data.value?.object.spec ?? {}) as Record<string, unknown>);
 const pk = computed(() => (spec.value.privateKey ?? {}) as Record<string, unknown>);
 const rows = computed(() => [
@@ -64,15 +94,56 @@ const rows = computed(() => [
     :ready-message="s?.readyMessage"
     :error="error"
     :loading="loading"
+    :transient="s?.issuing"
+    editable
     @refresh="refresh"
   >
+    <template #actions>
+      <v-btn
+        variant="tonal"
+        prepend-icon="mdi-autorenew"
+        :loading="renewing"
+        :disabled="s?.issuing"
+        data-testid="renew"
+        @click="renew"
+        >Renew</v-btn
+      >
+      <v-btn
+        variant="tonal"
+        prepend-icon="mdi-pencil"
+        :to="{ name: 'certificate-edit', params: { ns, name } }"
+        >Edit</v-btn
+      >
+      <v-btn
+        variant="tonal"
+        color="error"
+        prepend-icon="mdi-delete-outline"
+        data-testid="delete"
+        @click="deleting = true"
+        >Delete</v-btn
+      >
+    </template>
+    <ErrorAlert v-if="actionError" :error="actionError" class="mb-4" />
+    <v-alert
+      v-if="renewed && s?.issuing"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mb-4"
+      closable
+      @click:close="renewed = false"
+      >Re-issuance triggered. cert-manager is requesting a new certificate.</v-alert
+    >
     <v-row v-if="data">
       <v-col cols="12" lg="6">
         <v-card border class="mb-4">
           <v-card-title class="text-title-medium">Spec</v-card-title>
           <InfoRows :rows="rows">
             <template #notAfter>
-              {{ formatDateTime(s?.notAfter) }} <ExpiryChip :not-after="s?.notAfter" class="ml-2" />
+              <template v-if="s?.notAfter">
+                {{ formatDateTime(s.notAfter) }} <ExpiryChip :not-after="s.notAfter" class="ml-2" />
+              </template>
+              <template v-else>–</template>
             </template>
           </InfoRows>
         </v-card>
@@ -91,5 +162,23 @@ const rows = computed(() => [
         >
       </v-col>
     </v-row>
+    <ConfirmDeleteDialog
+      v-model="deleting"
+      kind="Certificate"
+      :name="name"
+      :namespace="ns"
+      :require-typing="s?.isCA"
+      :action="remove"
+      @deleted="router.push({ name: 'certificates' })"
+    >
+      <v-checkbox
+        v-model="deleteSecret"
+        :label="`Also delete secret ${s?.secretName ?? ''}`"
+        hide-details
+      />
+      <p v-if="!deleteSecret" class="text-body-small text-medium-emphasis">
+        The secret stays; workloads using it keep working until it expires.
+      </p>
+    </ConfirmDeleteDialog>
   </DetailPage>
 </template>

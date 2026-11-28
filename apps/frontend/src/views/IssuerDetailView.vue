@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { IssuerDetailSchema } from '@certdeck/shared';
+import { apiVoid } from '../api/client.js';
+import ConfirmDeleteDialog from '../components/ConfirmDeleteDialog.vue';
 import ChainCard from '../components/detail/ChainCard.vue';
 import ConditionsCard from '../components/detail/ConditionsCard.vue';
 import DetailPage from '../components/detail/DetailPage.vue';
@@ -22,6 +25,19 @@ const { data, error, loading, refresh } = useResourceDetail(
   IssuerDetailSchema,
 );
 const s = computed(() => data.value?.summary);
+const router = useRouter();
+const deleting = ref(false);
+const hasForm = computed(() => ['SelfSigned', 'CA', 'ACME'].includes(s.value?.type ?? ''));
+const editRoute = computed(() =>
+  cluster.value
+    ? { name: 'clusterissuer-edit', params: { name: props.name } }
+    : { name: 'issuer-edit', params: { ns: props.ns, name: props.name } },
+);
+const remove = () =>
+  apiVoid(
+    'DELETE',
+    cluster.value ? `clusterissuers/${props.name}` : `issuers/${props.ns}/${props.name}`,
+  );
 const rows = computed(() => {
   const d = data.value;
   if (!d) return [];
@@ -72,8 +88,19 @@ const certHeaders = [
     :ready-message="s?.readyMessage"
     :error="error"
     :loading="loading"
+    editable
     @refresh="refresh"
   >
+    <template #actions>
+      <v-btn v-if="hasForm" variant="tonal" prepend-icon="mdi-pencil" :to="editRoute">Edit</v-btn>
+      <v-btn
+        variant="tonal"
+        color="error"
+        prepend-icon="mdi-delete-outline"
+        @click="deleting = true"
+        >Delete</v-btn
+      >
+    </template>
     <v-row v-if="data">
       <v-col cols="12" lg="6">
         <v-card border class="mb-4">
@@ -130,5 +157,22 @@ const certHeaders = [
         </v-card>
       </v-col>
     </v-row>
+    <ConfirmDeleteDialog
+      v-model="deleting"
+      :kind="cluster ? 'ClusterIssuer' : 'Issuer'"
+      :name="name"
+      :namespace="ns"
+      :require-typing="cluster || s?.type === 'CA'"
+      :action="remove"
+      @deleted="router.push({ name: cluster ? 'clusterissuers' : 'issuers' })"
+    >
+      <p v-if="data?.issuedCertificates.length" class="text-body-medium">
+        {{ data.issuedCertificates.length }} certificate(s) use this issuer and will no longer be
+        renewed.
+      </p>
+      <p v-if="s?.type === 'CA'" class="text-body-small text-medium-emphasis">
+        The CA secret is not deleted.
+      </p>
+    </ConfirmDeleteDialog>
   </DetailPage>
 </template>
