@@ -10,10 +10,14 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { AppContext } from './context.js';
+import { registerAuth } from './auth/plugin.js';
 import { registerCsrfGuard } from './http/csrf.js';
 import { registerErrorHandler } from './http/errors.js';
 import { registerStatic } from './http/static.js';
 import { acmeRoutes } from './routes/acme.js';
+import { authRoutes } from './routes/auth.js';
+import { settingsRoutes } from './routes/settings.js';
+import { userRoutes } from './routes/users.js';
 import { caRoutes } from './routes/cas.js';
 import { importRoutes } from './routes/import.js';
 import { importedRoutes } from './routes/imported.js';
@@ -84,10 +88,14 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}) {
     limits: { fileSize: BODY_LIMIT, fieldSize: BODY_LIMIT, files: 3, fields: 20, parts: 25 },
   });
   registerCsrfGuard(app);
+  await registerAuth(app, ctx);
   await app.register(healthRoutes(ctx));
   await app.register(
     async (api) => {
       await api.register(systemRoutes(ctx));
+      await api.register(authRoutes(ctx));
+      await api.register(userRoutes(ctx));
+      await api.register(settingsRoutes(ctx));
       await api.register(coreRoutes(ctx));
       await api.register(dashboardRoutes(ctx));
       await api.register(certificateRoutes(ctx));

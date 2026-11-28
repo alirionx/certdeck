@@ -25,3 +25,8 @@ export const ANNOTATIONS = {
 
 /** Name of the shared bootstrap ClusterIssuer of the CA wizard (FR-CA-2). */
 export const BOOTSTRAP_CLUSTER_ISSUER = 'certdeck-selfsigned';
+
+/** Marks the user created from the bootstrap secret (FR-BOOT-3 hint). */
+export const BOOTSTRAP_USER_ANNOTATION = 'certdeck.io/bootstrap';
+/** Name of the singleton OIDCProvider (§7.1). */
+export const OIDC_PROVIDER_NAME = 'default';

@@ -20,6 +20,11 @@ export const REDACT_PATHS = [
   '*.data',
   '*.stringData',
   '*.session',
+  '*.idt',
+  '*.verifier',
+  '*.code',
+  'req.query.code',
+  'req.query.state',
   'password',
   'passphrase',
   'privateKey',
@@ -28,10 +33,26 @@ export const REDACT_PATHS = [
   'stringData',
 ];
 
+/** OAuth codes and state arrive in the callback URL; they must not reach the logs. */
+export function redactUrl(url: string): string {
+  return url.replace(
+    /([?&](?:code|state|session_state|id_token|access_token)=)[^&#]*/g,
+    '$1[redacted]',
+  );
+}
+
 export function loggerOptions(level: string, pretty: boolean): LoggerOptions {
   return {
     level,
     redact: { paths: REDACT_PATHS, censor: '[redacted]' },
+    serializers: {
+      req: (req: { method?: string; url?: string; ip?: string; id?: string }) => ({
+        id: req.id,
+        method: req.method,
+        url: redactUrl(req.url ?? ''),
+        remoteAddress: req.ip,
+      }),
+    },
     ...(pretty ? { transport: { target: 'pino-pretty', options: { singleLine: true } } } : {}),
   };
 }

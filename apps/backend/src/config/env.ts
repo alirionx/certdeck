@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import type { RuntimeMode } from '@certdeck/shared';
+import type { OidcPreset } from '../auth/oidc.js';
 import { parseDuration } from './duration.js';
 
 const SA_TOKEN_PATH = '/var/run/secrets/kubernetes.io/serviceaccount/token';
@@ -59,6 +60,21 @@ const EnvSchema = z.object({
   WATCH_NAMESPACES: list,
   EXPIRY_WARNING_DAYS: z.coerce.number().int().positive().default(30),
   CERT_MANAGER_CHECK_INTERVAL: duration('30s'),
+
+  // OIDC preset from Helm values (ADR-0003).
+  OIDC_PRESET_ENABLED: bool(false),
+  OIDC_PRESET_DISPLAY_NAME: z.string().optional(),
+  OIDC_PRESET_ISSUER_URL: z.string().optional(),
+  OIDC_PRESET_CLIENT_ID: z.string().optional(),
+  OIDC_PRESET_CLIENT_SECRET_NAME: z.string().optional(),
+  OIDC_PRESET_CLIENT_SECRET_KEY: z.string().optional(),
+  OIDC_PRESET_REDIRECT_URL: z.string().optional(),
+  OIDC_PRESET_SCOPES: list,
+  OIDC_PRESET_USERNAME_CLAIM: z.string().optional(),
+  OIDC_PRESET_GROUPS_CLAIM: z.string().optional(),
+  OIDC_PRESET_AUTO_PROVISION: bool(true),
+  OIDC_PRESET_ALLOWED_GROUPS: list,
+  OIDC_PRESET_ALLOWED_EMAIL_DOMAINS: list,
 });
 
 export interface Config {
@@ -88,6 +104,7 @@ export interface Config {
   watchNamespaces: string[];
   expiryWarningDays: number;
   certManagerCheckIntervalMs: number;
+  oidcPreset?: OidcPreset;
   /** Warnings to log once the logger exists. */
   warnings: string[];
 }
@@ -147,6 +164,30 @@ export function loadConfig(
     watchNamespaces,
     expiryWarningDays: e.EXPIRY_WARNING_DAYS,
     certManagerCheckIntervalMs: e.CERT_MANAGER_CHECK_INTERVAL,
+    ...(e.OIDC_PRESET_ENABLED && e.OIDC_PRESET_ISSUER_URL && e.OIDC_PRESET_CLIENT_ID
+      ? {
+          oidcPreset: {
+            issuerURL: e.OIDC_PRESET_ISSUER_URL,
+            clientID: e.OIDC_PRESET_CLIENT_ID,
+            ...(e.OIDC_PRESET_DISPLAY_NAME ? { displayName: e.OIDC_PRESET_DISPLAY_NAME } : {}),
+            ...(e.OIDC_PRESET_CLIENT_SECRET_NAME
+              ? { clientSecretName: e.OIDC_PRESET_CLIENT_SECRET_NAME }
+              : {}),
+            ...(e.OIDC_PRESET_CLIENT_SECRET_KEY
+              ? { clientSecretKey: e.OIDC_PRESET_CLIENT_SECRET_KEY }
+              : {}),
+            ...(e.OIDC_PRESET_REDIRECT_URL ? { redirectURL: e.OIDC_PRESET_REDIRECT_URL } : {}),
+            scopes: e.OIDC_PRESET_SCOPES,
+            ...(e.OIDC_PRESET_USERNAME_CLAIM
+              ? { usernameClaim: e.OIDC_PRESET_USERNAME_CLAIM }
+              : {}),
+            ...(e.OIDC_PRESET_GROUPS_CLAIM ? { groupsClaim: e.OIDC_PRESET_GROUPS_CLAIM } : {}),
+            autoProvision: e.OIDC_PRESET_AUTO_PROVISION,
+            allowedGroups: e.OIDC_PRESET_ALLOWED_GROUPS,
+            allowedEmailDomains: e.OIDC_PRESET_ALLOWED_EMAIL_DOMAINS,
+          },
+        }
+      : {}),
     warnings,
   };
 }

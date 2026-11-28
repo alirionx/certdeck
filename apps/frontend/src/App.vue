@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { onCertManagerMissing } from './api/client.js';
 import AppLogo from './components/AppLogo.vue';
 import CertManagerMissing from './components/CertManagerMissing.vue';
+import ChangePasswordDialog from './components/ChangePasswordDialog.vue';
 import GlobalBanners from './components/GlobalBanners.vue';
 import NamespaceSelector from './components/NamespaceSelector.vue';
 import { usePolling } from './composables/polling.js';
 import { useThemeSwitch } from './composables/theme.js';
 import { routes, type NavGroup } from './router/index.js';
+import { useAuthStore } from './stores/auth.js';
 import { useSystemStore } from './stores/system.js';
 
 const REPOSITORY_URL = 'https://github.com/alirionx/certdeck';
@@ -19,6 +21,16 @@ const dark = computed(() => theme.global.current.value.dark);
 const { mdAndUp } = useDisplay();
 const route = useRoute();
 const system = useSystemStore();
+const auth = useAuthStore();
+const router = useRouter();
+const passwordDialog = ref(false);
+
+async function signOut(): Promise<void> {
+  const endSessionUrl = await auth.logout();
+  // FR-AUTH-34: OIDC sessions also end at the identity provider.
+  if (endSessionUrl) window.location.assign(endSessionUrl);
+  else await router.replace({ name: 'login' });
+}
 const drawer = ref(mdAndUp.value);
 watch(mdAndUp, (wide) => (drawer.value = wide));
 
@@ -121,15 +133,47 @@ const navGroups = computed(() =>
         aria-label="Source code"
         class="mx-2"
       />
+      <v-menu v-if="auth.me && auth.me.authEnabled">
+        <template #activator="{ props }">
+          <v-btn
+            v-bind="props"
+            variant="text"
+            prepend-icon="mdi-account-circle"
+            class="mr-2"
+            data-testid="user-menu"
+            >{{ auth.me.username }}</v-btn
+          >
+        </template>
+        <v-list density="compact">
+          <v-list-item
+            :title="auth.me.displayName ?? auth.me.username"
+            :subtitle="auth.me.source === 'oidc' ? 'Signed in with single sign-on' : 'Local user'"
+          />
+          <v-divider />
+          <v-list-item
+            v-if="auth.me.source === 'local'"
+            prepend-icon="mdi-key"
+            title="Change password"
+            @click="passwordDialog = true"
+          />
+          <v-list-item
+            prepend-icon="mdi-logout"
+            title="Sign out"
+            data-testid="sign-out"
+            @click="signOut"
+          />
+        </v-list>
+      </v-menu>
     </v-app-bar>
 
     <v-main>
-      <GlobalBanners v-if="fullLayout" />
+      <GlobalBanners v-if="fullLayout" @change-password="passwordDialog = true" />
       <v-container v-if="blocked">
         <CertManagerMissing />
       </v-container>
       <router-view v-else />
     </v-main>
+    <ChangePasswordDialog v-model="passwordDialog" />
   </v-app>
 </template>
 

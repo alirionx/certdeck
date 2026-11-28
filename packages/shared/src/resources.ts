@@ -52,6 +52,21 @@ export const RESOURCES = {
     kind: 'Challenge',
     namespaced: true,
   },
+  // The app's own CRDs (§7.1), in the release namespace.
+  users: {
+    group: 'certdeck.io',
+    version: 'v1alpha1',
+    plural: 'users',
+    kind: 'User',
+    namespaced: true,
+  },
+  oidcproviders: {
+    group: 'certdeck.io',
+    version: 'v1alpha1',
+    plural: 'oidcproviders',
+    kind: 'OIDCProvider',
+    namespaced: true,
+  },
 } as const satisfies Record<string, ResourceDef>;
 
 export type ResourceType = keyof typeof RESOURCES;

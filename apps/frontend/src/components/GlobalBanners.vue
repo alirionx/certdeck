@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useAuthStore } from '../stores/auth.js';
 import { useSystemStore } from '../stores/system.js';
 
-/** FR-UI-4: disabled mode and local mode banners (bootstrap hint follows with auth, M4). */
+/** FR-UI-4: disabled mode, local mode and bootstrap password hint (FR-BOOT-3). */
 const system = useSystemStore();
+const auth = useAuthStore();
+defineEmits<{ 'change-password': [] }>();
 </script>
 
 <template>
@@ -29,6 +32,22 @@ const system = useSystemStore();
       data-testid="banner-local-mode"
     >
       Local mode — authentication disabled
+    </v-alert>
+    <v-alert
+      v-if="auth.me?.bootstrapPasswordHint"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      rounded="0"
+      icon="mdi-key-alert"
+      data-testid="banner-bootstrap"
+    >
+      You are signed in with the generated bootstrap password. Please change it now.
+      <template #append>
+        <v-btn size="small" variant="flat" color="warning" @click="$emit('change-password')"
+          >Change password</v-btn
+        >
+      </template>
     </v-alert>
   </div>
 </template>

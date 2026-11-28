@@ -118,6 +118,16 @@ export class Kube {
     return lists.flat().map(fill);
   }
 
+  /** Lists one namespace without WATCH_NAMESPACES scoping (the app's own CRDs in the release namespace). */
+  async listIn(type: ResourceType, namespace: string): Promise<KubeObject[]> {
+    const def = RESOURCES[type];
+    return (await this.listAll<KubeObject>(resourcePath(def, namespace))).map((o) => ({
+      ...o,
+      apiVersion: `${def.group}/${def.version}`,
+      kind: def.kind,
+    }));
+  }
+
   get(type: ResourceType, namespace: string | undefined, name: string): Promise<KubeObject> {
     return this.t.request<KubeObject>('GET', resourcePath(RESOURCES[type], namespace, name));
   }
@@ -160,6 +170,20 @@ export class Kube {
   async delete(type: ResourceType, namespace: string | undefined, name: string): Promise<void> {
     await this.t.request('DELETE', resourcePath(RESOURCES[type], namespace, name), {
       body: { kind: 'DeleteOptions', apiVersion: 'v1', propagationPolicy: 'Background' },
+    });
+  }
+
+  /** JSON merge patch of an object (spec/metadata). */
+  patch(
+    type: ResourceType,
+    namespace: string | undefined,
+    name: string,
+    patch: unknown,
+  ): Promise<KubeObject> {
+    return this.t.request('PATCH', resourcePath(RESOURCES[type], namespace, name), {
+      body: patch,
+      contentType: 'application/merge-patch+json',
+      query: { fieldManager: FIELD_MANAGER },
     });
   }
 

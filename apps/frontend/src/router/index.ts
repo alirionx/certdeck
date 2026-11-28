@@ -1,5 +1,7 @@
 import type { Pinia } from 'pinia';
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { onUnauthorized } from '../api/client.js';
+import { useAuthStore } from '../stores/auth.js';
 
 export type NavGroup = 'overview' | 'cert-manager' | 'pki' | 'acme' | 'settings';
 
@@ -18,11 +20,15 @@ declare module 'vue-router' {
   }
 }
 
-const placeholder = () => import('../views/PlaceholderView.vue');
-
 // FR-UI-3: Dashboard · Certificates · Certificate Requests · Issuers · Cluster Issuers · CAs ·
 // Imported Certificates · ACME (Orders, Challenges) · Settings (Users, Authentication, About).
 export const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('../views/LoginView.vue'),
+    meta: { public: true },
+  },
   {
     path: '/',
     name: 'dashboard',
@@ -126,13 +132,13 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/settings/users',
     name: 'users',
-    component: placeholder,
+    component: () => import('../views/UsersView.vue'),
     meta: { title: 'Users', icon: 'mdi-account-multiple-outline', navGroup: 'settings' },
   },
   {
     path: '/settings/authentication',
     name: 'authentication',
-    component: placeholder,
+    component: () => import('../views/AuthSettingsView.vue'),
     meta: { title: 'Authentication', icon: 'mdi-shield-account-outline', navGroup: 'settings' },
   },
   {
@@ -266,6 +272,32 @@ export const routes: RouteRecordRaw[] = [
   },
 ];
 
-export function createAppRouter(_pinia: Pinia) {
-  return createRouter({ history: createWebHistory(), routes });
+export function createAppRouter(pinia: Pinia) {
+  const router = createRouter({ history: createWebHistory(), routes });
+  const auth = useAuthStore(pinia);
+
+  // §7: every page except the login needs a session when authentication is enabled.
+  router.beforeEach(async (to) => {
+    const options = await auth.loadOptions().catch(() => null);
+    if (!options?.authEnabled) {
+      if (to.name === 'login') return { path: '/' };
+      if (!auth.me) await auth.loadMe().catch(() => null);
+      return true;
+    }
+    if (to.meta.public) return true;
+    if (!auth.me) await auth.loadMe().catch(() => null);
+    if (!auth.me)
+      return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} };
+    return true;
+  });
+
+  // An expired session on any API call leads back to the login (FR-AUTH-31).
+  onUnauthorized(() => {
+    auth.me = null;
+    const current = router.currentRoute.value;
+    if (!current.meta.public) {
+      void router.replace({ name: 'login', query: { redirect: current.fullPath } });
+    }
+  });
+  return router;
 }

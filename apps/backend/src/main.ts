@@ -2,6 +2,11 @@ import pino from 'pino';
 import { buildApp } from './app.js';
 import { loadConfig } from './config/env.js';
 import type { AppContext } from './context.js';
+import { bootstrapAdmin } from './auth/bootstrap.js';
+import { OidcService } from './auth/oidc.js';
+import { LoginLimiter } from './auth/rate-limit.js';
+import { ensureSessionKey } from './auth/session-key.js';
+import { UserStore } from './auth/users.js';
 import { CertManagerDiscovery } from './k8s/cert-manager.js';
 import { Kube } from './k8s/kube.js';
 import { KubeRestClient } from './k8s/rest.js';
@@ -30,6 +35,18 @@ async function main(): Promise<void> {
     kube,
     kubeReachable: () => kube.ping().catch(() => false),
   };
+  if (config.authEnabled) {
+    // §7: users, sessions and OIDC live in the release namespace.
+    const ns = config.releaseNamespace;
+    const users = new UserStore(kube, ns);
+    const oidc = new OidcService(kube, ns, `${config.releaseName}-oidc`);
+    const sessionKey = await ensureSessionKey(kube, ns, config.sessionKeySecret);
+    ctx.auth = { users, oidc, limiter: new LoginLimiter(), sessionKey };
+    await bootstrapAdmin(kube, users, config, logger);
+    if (config.oidcPreset && (await oidc.applyPreset(config.oidcPreset))) {
+      logger.info('created OIDCProvider from the Helm preset');
+    }
+  }
   const initial = await certManager.start();
   logger.info(
     initial,
