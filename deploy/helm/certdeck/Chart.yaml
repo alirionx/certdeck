@@ -3,8 +3,8 @@ name: certdeck
 description: A web UI for cert-manager (Certificates, Issuers, CA wizard, import and export)
 type: application
 # version and appVersion must match the release tag and the root package.json (FR-CI-2).
-version: 0.1.0
-appVersion: '0.1.0'
+version: 0.1.1
+appVersion: '0.1.1'
 kubeVersion: '>=1.29.0-0'
 home: https://github.com/alirionx/certdeck
 sources:
