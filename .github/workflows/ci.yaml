@@ -42,9 +42,21 @@ jobs:
             REVISION=${{ github.sha }}
       - name: Image starts and answers /healthz
         run: |
-          docker run -d --name certdeck --read-only -p 8080:8080 certdeck:ci
-          for _ in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
-          curl -fsS http://localhost:8080/ | grep -q '<div id="app">'
+          docker run -d --name certdeck --read-only certdeck:ci
+          # Probe from inside the container: on runners whose steps run in a job container next
+          # to Docker-in-Docker (Gitea), published ports are not reachable via localhost.
+          probe() {
+            docker exec certdeck node -e '
+              fetch("http://127.0.0.1:8080" + process.argv[1])
+                .then(async (r) => {
+                  const body = await r.text();
+                  if (!r.ok || (process.argv[2] && !body.includes(process.argv[2]))) process.exit(1);
+                })
+                .catch(() => process.exit(1))' "$@"
+          }
+          ok=; for _ in $(seq 1 20); do probe /healthz && { ok=1; break; }; sleep 1; done
+          [ -n "$ok" ] || { echo "::error::/healthz did not answer"; exit 1; }
+          probe / '<div id="app">' || { echo "::error::/ did not serve the SPA"; exit 1; }
           docker image inspect certdeck:ci --format '{{.Size}}' |
             awk '{ if ($1 > 250*1024*1024) { print "image too large: " $1; exit 1 } }'
       - if: failure()
