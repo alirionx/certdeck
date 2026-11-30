@@ -118,12 +118,6 @@ const headers = computed(() => [
       :title="`New ${kind} from YAML`"
       @created="refresh"
     />
-    <YamlCreateDialog
-      v-model="yamlOpen"
-      :template="issuerYamlTemplate(!!cluster, namespaces.selected[0] ?? 'default')"
-      :title="`New ${kind} from YAML`"
-      @created="refresh"
-    />
   </v-container>
 </template>
 

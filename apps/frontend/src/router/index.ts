@@ -1,5 +1,10 @@
 import type { Pinia } from 'pinia';
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalizedLoaded,
+  type RouteRecordRaw,
+} from 'vue-router';
 import { onUnauthorized } from '../api/client.js';
 import { useAuthStore } from '../stores/auth.js';
 
@@ -271,6 +276,15 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../views/NotFoundView.vue'),
   },
 ];
+
+/**
+ * Key for the top-level `<router-view>`. Several routes share a view (Issuers and ClusterIssuers,
+ * new and edit forms, Issuer and ClusterIssuer details) and read their props once in setup, so a
+ * reused instance would keep the previous route's data. A new path means a new page.
+ */
+export function viewKey(route: RouteLocationNormalizedLoaded): string {
+  return route.path;
+}
 
 export function createAppRouter(pinia: Pinia) {
   const router = createRouter({ history: createWebHistory(), routes });

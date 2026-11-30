@@ -135,12 +135,6 @@ const headers = [
       title="New certificate from YAML"
       @created="refresh"
     />
-    <YamlCreateDialog
-      v-model="yamlOpen"
-      :template="certificateTemplate(namespaces.selected[0] ?? 'default')"
-      title="New certificate from YAML"
-      @created="refresh"
-    />
   </v-container>
 </template>
 

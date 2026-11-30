@@ -10,7 +10,7 @@ import GlobalBanners from './components/GlobalBanners.vue';
 import NamespaceSelector from './components/NamespaceSelector.vue';
 import { usePolling } from './composables/polling.js';
 import { useThemeSwitch } from './composables/theme.js';
-import { routes, type NavGroup } from './router/index.js';
+import { routes, viewKey, type NavGroup } from './router/index.js';
 import { useAuthStore } from './stores/auth.js';
 import { useSystemStore } from './stores/system.js';
 
@@ -171,7 +171,7 @@ const navGroups = computed(() =>
       <v-container v-if="blocked">
         <CertManagerMissing />
       </v-container>
-      <router-view v-else />
+      <router-view v-else :key="viewKey(route)" />
     </v-main>
     <ChangePasswordDialog v-model="passwordDialog" />
   </v-app>
