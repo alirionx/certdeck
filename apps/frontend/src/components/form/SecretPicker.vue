@@ -29,17 +29,25 @@ const busy = ref(false);
 const error = ref<unknown>(null);
 const emit = defineEmits<{ created: [{ name: string; key: string }] }>();
 
+// The namespace changes while the user types it; only the newest request may set the names.
+let seq = 0;
 async function load(): Promise<void> {
-  if (!props.namespace) return;
+  const mine = ++seq;
+  if (!props.namespace) {
+    names.value = [];
+    loading.value = false;
+    return;
+  }
   loading.value = true;
   try {
     const q = new URLSearchParams({ namespace: props.namespace });
     if (props.type) q.set('type', props.type);
-    names.value = (await getJson(`secrets?${q}`, SecretListSchema)).items.map((s) => s.name);
+    const items = (await getJson(`secrets?${q}`, SecretListSchema)).items;
+    if (mine === seq) names.value = items.map((s) => s.name);
   } catch {
-    names.value = [];
+    if (mine === seq) names.value = [];
   } finally {
-    loading.value = false;
+    if (mine === seq) loading.value = false;
   }
 }
 watch(

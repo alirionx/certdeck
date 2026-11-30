@@ -15,7 +15,11 @@ const issuers = ref<IssuerSummary[]>([]);
 const clusterIssuers = ref<IssuerSummary[]>([]);
 const loading = ref(false);
 
+// The namespace changes while the user types it; only the newest request may set the lists,
+// otherwise a slow earlier response would show the issuers of another namespace.
+let seq = 0;
 async function load(): Promise<void> {
+  const mine = ++seq;
   loading.value = true;
   try {
     const [ns, cl] = await Promise.all([
@@ -24,10 +28,14 @@ async function load(): Promise<void> {
         : Promise.resolve({ items: [] }),
       getJson('clusterissuers', IssuerListSchema),
     ]);
+    if (mine !== seq) return;
     issuers.value = ns.items;
     clusterIssuers.value = cl.items;
+  } catch {
+    // The picker stays usable with what it has; the form's server validation reports problems.
+    if (mine === seq) issuers.value = [];
   } finally {
-    loading.value = false;
+    if (mine === seq) loading.value = false;
   }
 }
 watch(

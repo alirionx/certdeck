@@ -5,25 +5,45 @@ export const DEFAULT_POLL_MS = 10_000;
 
 /**
  * Runs `fn` now and then every `intervalMs`, paused while the browser tab is hidden (FR-GEN-6).
- * When the tab becomes visible again, it refreshes immediately. Overlapping runs are skipped.
+ * When the tab becomes visible again, it refreshes immediately. Runs never overlap: a timer tick
+ * during a run is skipped, but an explicit `refresh()` during a run queues one more run, because
+ * the running one may use stale inputs (e.g. the namespace selection before a change, or the list
+ * before a create). `refresh()` resolves once the data is current.
  */
 export function usePolling(fn: () => Promise<void>, intervalMs = DEFAULT_POLL_MS) {
   const loading = ref(false);
   let timer: ReturnType<typeof setInterval> | undefined;
+  let running: Promise<void> | undefined;
+  let again = false;
+  let unmounted = false;
 
-  async function run(): Promise<void> {
-    if (loading.value) return;
+  async function loop(): Promise<void> {
     loading.value = true;
     try {
-      await fn();
+      do {
+        again = false;
+        await fn();
+      } while (again && !unmounted);
     } finally {
       loading.value = false;
+      running = undefined;
     }
+  }
+
+  function run(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    return (running = loop());
+  }
+  function tick(): void {
+    if (!running) void run();
   }
 
   function start(): void {
     stop();
-    timer = setInterval(() => void run(), intervalMs);
+    timer = setInterval(tick, intervalMs);
   }
   function stop(): void {
     if (timer) clearInterval(timer);
@@ -32,7 +52,7 @@ export function usePolling(fn: () => Promise<void>, intervalMs = DEFAULT_POLL_MS
   function onVisibility(): void {
     if (document.hidden) stop();
     else {
-      void run();
+      tick();
       start();
     }
   }
@@ -43,6 +63,7 @@ export function usePolling(fn: () => Promise<void>, intervalMs = DEFAULT_POLL_MS
     document.addEventListener('visibilitychange', onVisibility);
   });
   onBeforeUnmount(() => {
+    unmounted = true;
     stop();
     document.removeEventListener('visibilitychange', onVisibility);
   });
