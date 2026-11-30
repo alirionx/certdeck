@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { onCertManagerMissing } from './api/client.js';
 import AppLogo from './components/AppLogo.vue';
+import AppVersion from './components/AppVersion.vue';
 import CertManagerMissing from './components/CertManagerMissing.vue';
 import ChangePasswordDialog from './components/ChangePasswordDialog.vue';
 import GlobalBanners from './components/GlobalBanners.vue';
@@ -104,7 +105,7 @@ const navGroups = computed(() =>
       </v-list>
 
       <template #append>
-        <v-list nav density="compact" class="px-3 pb-4">
+        <v-list nav density="compact" class="px-3 pb-1">
           <v-list-item
             :prepend-icon="dark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'"
             :title="dark ? 'Light mode' : 'Dark mode'"
@@ -115,6 +116,7 @@ const navGroups = computed(() =>
             @click="toggleTheme"
           />
         </v-list>
+        <AppVersion :version="system.status?.appVersion" />
       </template>
     </v-navigation-drawer>
 
@@ -234,7 +236,7 @@ const navGroups = computed(() =>
   ) {
   letter-spacing: normal !important;
 }
-.v-application a:not(.v-btn):not(.v-list-item):not(.brand) {
+.v-application a:not(.v-btn):not(.v-list-item):not(.brand):not(.app-version) {
   color: rgb(var(--v-theme-primary));
 }
 /* Vuetify 4 rounds container widths down; pages use the full width as in capi-navigator. */

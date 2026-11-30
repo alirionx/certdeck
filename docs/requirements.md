@@ -277,6 +277,7 @@ spec:
 - FR-UI-5: Status chips with consistent colors: Ready = success, Not ready = error, Unknown/Pending = warning; expiry chips coloured by remaining days (< 7 d error, < 30 d warning).
 - FR-UI-6: Accessible (keyboard navigation, labelled inputs, sufficient contrast in both themes).
 - FR-UI-7: All UI text, docs and code comments are in English.
+- FR-UI-8: The running certdeck version is shown small and unobtrusively at the bottom of the navigation drawer and links to About/System.
 
 ## 9. Backend API (sketch)
 
