@@ -22,7 +22,7 @@
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/secure-session": "^8.4.2",
     "@fastify/static": "^11.0.0",
-    "@fastify/swagger": "^9.9.6",
+    "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^6.1.5",
     "@kubernetes/client-node": "^2.0.3",
     "@node-rs/argon2": "^2.2.2",
