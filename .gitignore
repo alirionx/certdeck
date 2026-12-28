@@ -27,4 +27,4 @@ kubeconfig*
 .claude/settings.local.json
 
 # Report of the webapp-deps skill (regenerated on every check)
-.claude/deps-report.md
+.webapp-deps-report.md
