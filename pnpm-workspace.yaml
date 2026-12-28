@@ -15,3 +15,8 @@ overrides:
   # js-beautify and editorconfig allow the fixed versions.
   js-beautify>glob: ^14.0.6
   editorconfig>minimatch: ^11.0.26
+permissions:
+  # Agent skills from dependencies are instructions for AI agents from third parties; vue-router's
+  # only one is a migration guide this project does not need.
+  vue-router:
+    skills: false
