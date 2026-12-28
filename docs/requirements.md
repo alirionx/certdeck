@@ -357,7 +357,7 @@ Release namespace — Role: `certdeck.io` users, oidcproviders (all verbs + stat
 
 ### 11.1 Docker image
 
-- FR-IMG-1: Multi-stage build; runtime based on `node:24-bookworm-slim` (or distroless node 24), non-root user (UID 10001), read-only root filesystem compatible.
+- FR-IMG-1: Multi-stage build; runtime based on `node:24-trixie-slim` (ADR-0007; or distroless node 24), non-root user (UID 10001), read-only root filesystem compatible.
 - FR-IMG-2: One image serves the API and the built frontend (static files via `@fastify/static`, SPA fallback to `index.html`). Port `8080`.
 - FR-IMG-3: Multi-arch: `linux/amd64`, `linux/arm64`. Target size < 250 MB compressed (what a node pulls; CI measures `docker save | gzip`).
 - FR-IMG-4: OCI labels (source, version, revision, licenses).

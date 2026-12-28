@@ -1,6 +1,6 @@
 # FR-IMG-1..4: multi-stage build; one image serves the API and the built SPA.
 
-FROM node:24-bookworm-slim AS build
+FROM node:24-trixie-slim AS build
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
@@ -18,7 +18,7 @@ RUN pnpm --filter @certdeck/shared build \
  && pnpm --filter @certdeck/backend deploy --prod --legacy /out \
  && cp -r apps/frontend/dist /out/public
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-trixie-slim AS runtime
 ARG APP_VERSION=0.0.0-dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="certdeck" \
