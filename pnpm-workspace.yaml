@@ -5,3 +5,7 @@ allowBuilds:
   esbuild: true
   # sodium-native (secure-session) ships prebuilt binaries; its install script is not needed.
   sodium-native: false
+overrides:
+  # GHSA-hrxw-jjj6-2g2j, GHSA-qm7q-q8h9-jg8q: monaco-editor 0.58.0 pins dompurify 3.4.17, which
+  # ships in the SPA. Remove once monaco-editor depends on dompurify >= 3.5.0.
+  dompurify: ^3.5.2
