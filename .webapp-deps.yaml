@@ -1,0 +1,31 @@
+# Configuration of the webapp-deps skill (https://github.com/alirionx/webapp-deps).
+# Fields left out use the skill's defaults: 3 days minimum release age, only patches are
+# applied without asking, updates are committed but never pushed.
+version: 1
+
+# The same steps as the "check" job in .github/workflows/ci.yaml.
+tests:
+  - pnpm lint
+  - pnpm typecheck
+  - pnpm test:coverage
+  - pnpm --filter @certdeck/frontend test
+  - pnpm build
+
+# Keep in sync with renovate.json.
+caps:
+  typescript: '<6.1' # typescript-eslint supports TypeScript < 6.1
+  node: '<25' # Node.js 24 is the runtime required by docs/requirements.md
+  '@types/node': '<25'
+
+couplings:
+  - '@types/node follows the Node.js major in .nvmrc'
+  - '.nvmrc and both FROM lines in the Dockerfile use the same Node.js major'
+  - 'typescript and typescript-eslint: raise the TypeScript cap only when typescript-eslint supports it'
+  - '@peculiar/asn1-csr, @peculiar/asn1-schema and @peculiar/asn1-x509 move together'
+
+notes:
+  - 'The tests need no Docker, cluster or browser. They do not cover the rendered UI: after a minor or major of vuetify, vue-router or monaco-editor, or a change of the dompurify override, check the UI in the dev stack.'
+  - 'Another Node.js major or Debian variant of the base image needs an ADR and a change of FR-IMG-1 in docs/requirements.md (see ADR-0007).'
+  - 'After changing the Dockerfile, Node.js, pnpm or a native module (@node-rs/argon2, sodium-native), build the image and run the smoke test from the "image" job in ci.yaml.'
+  - 'Each override in pnpm-workspace.yaml says in a comment why it exists and when it can go.'
+  - 'New pnpm permission requests (build scripts, agent skills) are a decision for the user; never approve them automatically.'
